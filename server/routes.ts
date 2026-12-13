@@ -19,6 +19,7 @@ import { registerAiRoutes } from './ai.ts';
 import { registerNinoRoutes } from './nino/routes.ts';
 import { registerHandoverRoutes } from './handover/routes.ts';
 import { registerFitRoutes } from './fit/routes.ts';
+import { registerCondoRoutes } from './condo/routes.ts';
 import { urgencyKey } from './services/jev.ts';
 import { findItemInTitle, linkItemsToCatalog, queueResolution } from './catalog/store.ts';
 import { registerCatalogRoutes } from './catalog/routes.ts';
@@ -1499,6 +1500,7 @@ export function registerApiRoutes(app: Express, options?: { googleEndpoints?: Go
       if (category.rows[0]) await assertRoomUnlocked(queryable, category.rows[0].enxoval_id, categoryId);
     },
   });
+  registerCondoRoutes(router, { requireUser: requireCurrentUser });
   registerCatalogRoutes(router, { requireUser: requireCurrentUser });
   registerItemOfferRoutes(router, { requireUser: requireCurrentUser, requireEnxovalMember, fetchItemRow });
   registerItemDocumentRoutes(router, { requireUser: requireCurrentUser, requireEnxovalMember, fetchItemRow });

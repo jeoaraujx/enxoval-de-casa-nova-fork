@@ -50,6 +50,8 @@ export const EVENT_PROPERTIES = {
   store_mode_opened: ['offline'], store_mode_item_checked: ['offline'], store_mode_offline_sync: ['count'],
   // Até a chave: só a chave da etapa do catálogo ('custom' para etapa própria), nunca o título.
   handover_date_set: ['off_plan'], handover_step_done: ['step'],
+  // Meu condomínio: só o canal do convite, nunca o código, o nome do prédio ou textos.
+  condo_invite_shared: ['channel'], condo_entry_opened: ['source'],
 } as const;
 
 export type AnalyticsEvent = keyof typeof EVENT_PROPERTIES;

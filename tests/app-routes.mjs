@@ -51,3 +51,15 @@ test('tela vira URL e modelo de rota sem identificador', () => {
   assert.equal(appRouteTemplate('/app/itens/abc'), '/app/itens/:ambiente');
   assert.equal(appRouteTemplate('/convite'), null);
 });
+
+test('Meu condomínio tem rota própria, com ou sem enxoval, sem identificador no analytics', () => {
+  assert.deepEqual(parseAppRoute('/app/condominio'), { view: 'condo', categoryId: '' });
+  assert.deepEqual(parseAppRoute('/app/home-a/condominio'), { enxovalId: 'home-a', view: 'condo', categoryId: '' });
+  assert.equal(appRoutePath({ view: 'condo', categoryId: 'ignorado' }), '/app/condominio');
+  assert.deepEqual(parseAppRoute(appRoutePath({ enxovalId: 'home-b', view: 'condo', categoryId: '' })), { enxovalId: 'home-b', view: 'condo', categoryId: '' });
+  assert.equal(appRouteTemplate('/app/private-home/condominio'), '/app/:enxoval/condominio');
+  assert.equal(appRouteTemplate('/app/condominio'), '/app/condominio');
+  assert.deepEqual(parseAppRoute('/app/condominio/extra'), { view: 'list', categoryId: '' });
+  assert.equal(checkoutReturnPath('/app/condominio'), '/app/condominio');
+  assert.equal(checkoutReturnPath('/app/condominio?codigo=ABCDEF23'), '/app');
+});

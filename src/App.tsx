@@ -1,7 +1,7 @@
 import { Badge } from "@/src/components/ui/badge";
 import { Button } from "@/src/components/ui/button";
 import { motion,MotionConfig } from "motion/react";
-import React,{ lazy,Suspense,useRef } from "react";
+import React,{ lazy,Suspense,useEffect,useRef } from "react";
 import { DesktopActionsMenu } from "./components/DesktopActionsMenu";
 import { ProfileDialog } from "./components/ProfileDialog";
 import { SubscriptionAccess } from "./components/SubscriptionAccess";
@@ -18,8 +18,11 @@ import { WorkspaceDialogs } from "./components/WorkspaceDialogs";
 import { RoomMeasuresHost } from "./components/RoomMeasures";
 import { WorkspaceLoading } from "./components/WorkspaceLoading";
 import { HousewarmingNotice } from './components/HousewarmingNotice';
+import { CondoEntryCard } from './components/CondoEntryCard';
+import { captureCondoInviteFromUrl, readPendingCondoInvite } from './condo/invite';
 
 import {
+Building2,
 CalendarClock,
 Check,
 ChevronDown,
@@ -63,6 +66,10 @@ const PlanRoute = lazy(() => import("./routes/PlanRoute"));
 const StoreRoute = lazy(() => import("./routes/StoreRoute"));
 const OfflineStore = lazy(() => import("./routes/OfflineStore"));
 const HousewarmingRoute = lazy(() => import('./routes/HousewarmingRoute'));
+const CondoRoute = lazy(() => import('./routes/CondoRoute'));
+
+// Link de convite do condomínio: guarda o código antes de qualquer desvio (login, cadastro, onboarding).
+captureCondoInviteFromUrl();
 
 export default function App() {
   const workspace = useWorkspace();
@@ -139,6 +146,11 @@ export default function App() {
   } = workspace;
   const fabRef = useRef<HTMLButtonElement>(null);
   useFabYield(fabRef, [workspaceView, items.length, isLoading, activeEnxoval?.id]);
+  // Chegou pelo convite do condomínio e só agora entrou no app (depois do cadastro ou do login): abre a tela dele.
+  const readyForCondoInvite = Boolean(user && !isLoading && !needsOnboarding && !user.mustChangePassword && user.emailVerified !== false);
+  useEffect(() => {
+    if (readyForCondoInvite && readPendingCondoInvite()) setWorkspaceView("condo");
+  }, [readyForCondoInvite, setWorkspaceView]);
   const overview = activeEnxoval ? (
     <OverviewRoute
       items={items}
@@ -363,6 +375,11 @@ export default function App() {
                   aria-current={workspaceView === 'housewarming' ? 'page' : undefined}
                   onClick={() => setWorkspaceView('housewarming')} disabled={!hasEnxoval}>
                   <Gift size={18} /> Chá de Casa Nova
+                </Button>
+                <Button variant="brand" size="brand" className={workspaceView === 'condo' ? 'active' : ''}
+                  aria-current={workspaceView === 'condo' ? 'page' : undefined}
+                  onClick={() => setWorkspaceView('condo')}>
+                  <Building2 size={18} /> Meu condomínio
                 </Button>
               </nav>
               {/* Todos os enxovais à vista: trocar é um clique e criar um novo não depende de achar o menu do título. */}
@@ -854,11 +871,13 @@ export default function App() {
                 {hasEnxoval && workspaceView === 'housewarming' && <HousewarmingRoute key={activeEnxoval!.id}
                   enxoval={activeEnxoval!} items={items} canEdit={isOwner} onSavedItem={replaceItem} onRefresh={() => void handleRefresh()} />}
                 {hasEnxoval && workspaceView === "overview" && overview}
+                {hasEnxoval && workspaceView === "overview" && <CondoEntryCard onOpen={() => { setWorkspaceView("condo"); window.scrollTo({ top: 0 }); }} />}
+                {workspaceView === "condo" && <CondoRoute />}
                 {hasEnxoval && workspaceView === "list" && (
                   <ListRoute workspace={workspace} overview={overview} />
                 )}
               </Suspense>
-              {!hasEnxoval ? (
+              {!hasEnxoval && workspaceView !== "condo" ? (
                 <div className="min-h-[45vh] flex items-center justify-center px-2">
                   <div className="text-center max-w-sm">
                     <Home className="w-12 h-12 text-brand-wood mx-auto mb-4" />
