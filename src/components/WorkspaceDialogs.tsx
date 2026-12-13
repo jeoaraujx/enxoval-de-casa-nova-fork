@@ -14,6 +14,7 @@ type ItemStatus,
 } from "../itemStatus";
 import { AddChoiceDialog } from "./AddChoiceDialog";
 import { NinoAssistant } from "./NinoAssistant";
+import { PasteListDialog } from "./PasteListDialog";
 import { AddItemModal } from "./AddItemModal";
 import { Dialog } from "./Dialog";
 import { FeedbackDialog } from "./FeedbackDialog";
@@ -166,6 +167,9 @@ type DialogWorkspace = Pick<
   | "handleRevokeInvitation"
   | "inviteNotice"
   | "handleRefresh"
+  | "isPasteListOpen"
+  | "setIsPasteListOpen"
+  | "showToast"
 >;
 
 export function WorkspaceDialogs({
@@ -315,6 +319,9 @@ export function WorkspaceDialogs({
     handleRevokeInvitation,
     inviteNotice,
     handleRefresh,
+    isPasteListOpen,
+    setIsPasteListOpen,
+    showToast,
   } = workspace;
   return (
     <>
@@ -376,7 +383,20 @@ export function WorkspaceDialogs({
         onItem={() => setIsAddModalOpen(true)}
         onCategory={openCreateCategory}
         onNino={ninoStatus?.available ? () => openNino("box", "add_choice") : undefined}
+        onPaste={activeEnxoval ? () => setIsPasteListOpen(true) : undefined}
       />
+      {activeEnxoval && (
+        <PasteListDialog
+          isOpen={isPasteListOpen}
+          onClose={() => setIsPasteListOpen(false)}
+          enxovalId={activeEnxoval.id}
+          categories={categories}
+          items={items}
+          activeCategoryId={activeCategoryId}
+          onRefresh={handleRefresh}
+          showToast={showToast}
+        />
+      )}
       {activeEnxoval && (
         <NinoAssistant
           open={ninoPanel}

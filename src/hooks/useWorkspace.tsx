@@ -292,6 +292,8 @@ export function useWorkspace() {
   };
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isAddChoiceOpen, setIsAddChoiceOpen] = useState(false);
+  // "Colar uma lista" (PasteListDialog): aberto pela folha Adicionar e pelo estado vazio da lista.
+  const [isPasteListOpen, setIsPasteListOpen] = useState(false);
   const chipsScrollRef = useRef<HTMLDivElement>(null);
   const [isCreateCategoryOpen, setIsCreateCategoryOpen] = useState(false);
   const [isCreateEnxovalOpen, setIsCreateEnxovalOpen] = useState(false);
@@ -2840,6 +2842,8 @@ export function useWorkspace() {
     menuTriggerRef,
     setIsWorkspaceMenuOpen,
     isAddChoiceOpen,
+    isPasteListOpen,
+    setIsPasteListOpen,
     categoryToRename,
     setCategoryToRename,
     isDialogSubmitting,

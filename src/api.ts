@@ -25,6 +25,7 @@ import type {
   ScrapedProductPreview,
 } from "./types";
 import type { HousewarmingManagement, HousewarmingSettings, HousewarmingEntry, PublicHousewarming } from './housewarming';
+import type { QuotaReservationResult } from './housewarmingQuotas';
 import { isDoneStatus, isItemStatus, normalizeItemStatus } from "./itemStatus";
 import { SESSION_AUTHENTICATED_EVENT, SESSION_EXPIRED_EVENT } from './sessionActivity';
 import * as analytics from './analytics';
@@ -810,6 +811,21 @@ export const fetchPublicHousewarming = (slug: string) =>
 export const sendHousewarmingGuest = (slug: string, kind: 'reservations' | 'messages', input: {
   requestId: string; name: string; message: string; email?: string; itemId?: string;
 }) => request<{ id: string }>(`/api/public/housewarming/${encodeURIComponent(slug)}/${kind}`, { method: 'POST', body: JSON.stringify(input) });
+// Chá com cotas (src/housewarmingQuotas.ts).
+export const splitHousewarmingItem = (id: string, itemId: string, input: { count: number } | { valueCents: number }) =>
+  request<HousewarmingManagement>(`${housewarmingPath(id)}/quotas/${encodeURIComponent(itemId)}`, { method: 'PUT', body: JSON.stringify(input) });
+export const unsplitHousewarmingItem = (id: string, itemId: string) =>
+  request<HousewarmingManagement>(`${housewarmingPath(id)}/quotas/${encodeURIComponent(itemId)}`, { method: 'DELETE' });
+export const reserveHousewarmingQuotas = (slug: string, input: {
+  requestId: string; itemId: string; quotas: number; name: string; email: string; message: string;
+}) => request<QuotaReservationResult>(`/api/public/housewarming/${encodeURIComponent(slug)}/quotas`, { method: 'POST', body: JSON.stringify(input) });
+
+// "Cole a lista que você já tem" (src/utils/pasteList.ts).
+const pasteListPath = (id: string) => `/api/enxovais/${encodeURIComponent(id)}/paste-list`;
+export const fetchPasteListLimits = (id: string) =>
+  request<{ free: boolean; environments: number | null; itemsPerEnvironment: number | null }>(`${pasteListPath(id)}/limits`);
+export const undoPasteList = (id: string, input: { itemIds: string[]; categoryIds: string[] }) =>
+  request<{ removedItems: string[]; removedCategories: string[] }>(`${pasteListPath(id)}/undo`, { method: 'POST', body: JSON.stringify(input) });
 
 export type {
   AuthUser,

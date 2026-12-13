@@ -60,11 +60,16 @@ export function parseHousewarmingPix(input: unknown): HousewarmingPix | null {
   return { key, keyType: keyType as HousewarmingPix['keyType'], receiverName, city };
 }
 
-/** Static BR Code, free amount. BCB Manual de Padrões para Iniciação do Pix, section 1. */
-export function housewarmingPixPayload(pix: HousewarmingPix) {
+/**
+ * Static BR Code. BCB Manual de Padrões para Iniciação do Pix, section 1. Without `amountCents` the guest types the
+ * amount in the bank app; with it (Chá com cotas) field 54 carries the exact value of the reserved quotas.
+ */
+export function housewarmingPixPayload(pix: HousewarmingPix, amountCents?: number) {
   const field = (id: string, value: string) => `${id}${String(Buffer.byteLength(value, 'utf8')).padStart(2, '0')}${value}`;
+  if (amountCents !== undefined && !(Number.isInteger(amountCents) && amountCents > 0 && amountCents <= 2_000_000_000))
+    throw new Error('Invalid Pix amount.');
   const payload = field('00', '01') + field('26', field('00', 'br.gov.bcb.pix') + field('01', pix.key))
-    + field('52', '0000') + field('53', '986') + field('58', 'BR')
+    + field('52', '0000') + field('53', '986') + (amountCents === undefined ? '' : field('54', (amountCents / 100).toFixed(2))) + field('58', 'BR')
     + field('59', pix.receiverName) + field('60', pix.city) + field('62', field('05', '***')) + '6304';
   let crc = 0xffff;
   for (const byte of Buffer.from(payload, 'utf8')) {

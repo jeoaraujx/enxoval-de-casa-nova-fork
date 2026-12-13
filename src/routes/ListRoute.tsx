@@ -26,6 +26,7 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import type { useWorkspace } from "../hooks/useWorkspace";
 import { moveCountdownLabel } from "../listInsights";
+import "../pasteList.css";
 
 type ListWorkspace = Pick<
   ReturnType<typeof useWorkspace>,
@@ -83,6 +84,7 @@ type ListWorkspace = Pick<
   | "isOpeningRoom"
   | "openRoomWithFreeSlot"
   | "openAllRoomsPaywall"
+  | "setIsPasteListOpen"
 >;
 
 export default function ListRoute({
@@ -147,6 +149,7 @@ export default function ListRoute({
     isOpeningRoom,
     openRoomWithFreeSlot,
     openAllRoomsPaywall,
+    setIsPasteListOpen,
   } = workspace;
   // Cômodo trancado no plano gratuito aberto na lista (não vale na busca nem em "Últimas alterações").
   const lockedRoom = activeCategoryLocked && activeCategory && !isSearching && !isShowingLatestChanges ? activeCategory : null;
@@ -511,6 +514,15 @@ export default function ListRoute({
                           ? `Toque no botão abaixo para adicionar itens ao ambiente ${activeCategory.name}.`
                           : "Toque no botão abaixo para adicionar o primeiro item ao seu enxoval."}
                   </p>
+                  {!isSearching && activeFilterCount === 0 && activeEnxoval && (
+                    <button
+                      type="button"
+                      className="button button-outline list-empty-paste"
+                      onClick={() => setIsPasteListOpen(true)}
+                    >
+                      Colar uma lista que já tenho
+                    </button>
+                  )}
                 </div>
               )}
             </div>
