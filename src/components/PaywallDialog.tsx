@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check } from "@/src/components/icons";
 import { Dialog } from "./Dialog";
 import { Nino } from "./Nino";
+import { PaywallLockedHighlight } from "./LockedRooms";
 import { capture } from '../analytics';
 import {
   PaywallPeek,
@@ -32,6 +33,7 @@ const TITLES: Record<LimitCode, string> = {
   LIMIT_REACHED_ITEMS: "Este cômodo está cheio de planos!",
   LIMIT_REACHED_ENXOVAIS: "Mais uma casa a caminho?",
   LIMIT_REACHED_NINO: "O Nino adorou ajudar hoje!",
+  LIMIT_REACHED_LOCKED_ROOM: "Abra todos os cômodos da sua casa",
 };
 
 const UNLOCKS = [
@@ -52,7 +54,7 @@ export function PaywallDialog({
   items = [],
 }: {
   /** O que a pessoa já montou: a espiada mostra o que está por trás do limite. */
-  categories?: { id: string; name: string }[];
+  categories?: { id: string; name: string; locked?: boolean }[];
   items?: { categoryId: string }[];
   /** A assinatura mudou o plano da conta: o app relê os dados para liberar os limites. */
   onPlanChanged?: () => void;
@@ -201,6 +203,10 @@ export function PaywallDialog({
           <Nino pose="keys" size={96} />
           <p>Acesso completo a todos os recursos. Sua conta e seus dados ficam preservados após o cancelamento.</p>
         </div>
+        {/* Casa toda com cadeado: o destaque mostra o tamanho da casa que a pessoa montou e quanto está trancado. */}
+        {(limit?.code === "LIMIT_REACHED_LOCKED_ROOM" || limit?.code === "LIMIT_REACHED_ENVIRONMENTS") && (
+          <PaywallLockedHighlight categories={categories} items={items} />
+        )}
         <ul className="paywall-plans" aria-label="Planos">
           {PAID_PLAN_OFFERS.filter((offer) => offer.id === "pass" || !hasPass).map((offer) => (
             <li

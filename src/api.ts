@@ -41,6 +41,7 @@ import {
 } from "./plans";
 import type { GoogleAuthMode } from "../shared/googleAuth";
 import type { NinoHistoryTurn, NinoMode, NinoReply, NinoStatus } from "../shared/nino";
+import type { RoomSlots } from "../shared/lockedRooms";
 
 export type PaidPlanId = PaidPlanOffer["id"];
 
@@ -546,6 +547,13 @@ export function deleteCategory(enxovalId: string, categoryId: string) {
   return request<void>(
     `/api/categories/${encodeURIComponent(categoryId)}?enxovalId=${encodeURIComponent(enxovalId)}`,
     { method: "DELETE" },
+  );
+}
+/** Casa toda com cadeado: abre um cômodo trancado usando uma vaga livre do plano gratuito. */
+export function openLockedRoom(enxovalId: string, categoryId: string) {
+  return request<{ categories: EnxovalCategory[]; roomSlots: RoomSlots }>(
+    `/api/categories/${encodeURIComponent(categoryId)}/open`,
+    { method: "POST", body: JSON.stringify({ enxovalId }) },
   );
 }
 export function reorderItems(

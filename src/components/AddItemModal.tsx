@@ -613,7 +613,8 @@ export function AddItemModal({
               }}
               disabled={isSubmitting}
               options={[
-                ...categories.map((cat) => ({ value: cat.id, label: cat.name })),
+                // Casa toda com cadeado: o cômodo trancado aparece, avisado; salvar nele abre o convite aos planos.
+                ...categories.map((cat) => ({ value: cat.id, label: cat.locked ? `${cat.name} (trancado)` : cat.name })),
                 { value: NEW_CATEGORY_VALUE, label: "+ Novo ambiente" },
               ]}
             />

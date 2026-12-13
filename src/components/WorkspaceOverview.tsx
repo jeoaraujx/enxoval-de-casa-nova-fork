@@ -1,6 +1,9 @@
 import { currentWeek, type PurchasePlan } from '../planning/purchasePlan';
 import { priceReferenceOpportunity } from '../planning/priceOpportunity';
 import { RoomIcon } from "./RoomIcon";
+import { LockedHouseNote } from "./LockedRooms";
+import { openLockedRoomPaywall } from "../lockedRooms";
+import { Lock } from "@/src/components/icons";
 import { Card } from "@/src/components/ui/card";
 import { Progress } from "./ui/progress";
 import { Button } from "@/src/components/ui/button";
@@ -358,7 +361,7 @@ export function WorkspaceOverview({
   // "Comece por aqui" só aparece enquanto nada foi conquistado no enxoval inteiro.
   const startHereId =
     items.length > 0 && !items.some((i) => i.checked)
-      ? rooms.find((r) => r.total > 0)?.cat.id
+      ? rooms.find((r) => r.total > 0 && !r.cat.locked)?.cat.id
       : undefined;
   const orderedRooms =
     roomOrder === "default"
@@ -717,6 +720,8 @@ export function WorkspaceOverview({
                 </Button>
               </div>
             </div>
+            {/* Casa toda com cadeado: a casa inteira, com quantos cômodos estão abertos no plano gratuito. */}
+            <LockedHouseNote categories={categories} items={items} onOpenAll={() => openLockedRoomPaywall("overview")} />
             {categories.length > 1 && (
               <div
                 className="overview-order"
@@ -748,6 +753,12 @@ export function WorkspaceOverview({
                   <span className="overview-room-body">
                     <strong>
                       {room.cat.name}
+                      {room.cat.locked && (
+                        <span className="environment-lock">
+                          <Lock size={14} aria-hidden="true" />
+                          <span className="sr-only">, trancado no plano gratuito</span>
+                        </span>
+                      )}
                       {room.cat.id === startHereId && (
                         <em className="overview-start">Comece por aqui</em>
                       )}

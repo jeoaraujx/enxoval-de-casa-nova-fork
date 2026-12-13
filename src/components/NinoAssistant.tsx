@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, LIMIT_REACHED_EVENT, type LimitReachedDetail, sendNinoMessage } from "@/src/api";
 import * as analytics from "@/src/analytics";
 import { Button } from "@/src/components/ui/button";
-import { AlertTriangle, ArrowUp, Check, Undo2 } from "@/src/components/icons";
+import { AlertTriangle, ArrowUp, Check, Lock, Undo2 } from "@/src/components/icons";
+import { openLockedRoomPaywall } from "@/src/lockedRooms";
 import type { EnxovalCategory } from "@/src/types";
 import {
   NINO_MAX_MESSAGE_LENGTH,
@@ -194,7 +195,14 @@ export function NinoAssistant({
     setError("");
   };
 
-  const pending = turns.flatMap((turn) => turn.proposals ?? []).filter((proposal) => states[proposal.id]?.phase === "open");
+  // Proposta em cômodo trancado não entra no "Confirmar todos": o caminho dela é abrir os cômodos.
+  const pending = turns
+    .flatMap((turn) => turn.proposals ?? [])
+    .filter((proposal) => states[proposal.id]?.phase === "open" && !proposal.lockedRoom);
+  const openLockedRooms = () => {
+    onClose();
+    openLockedRoomPaywall("nino");
+  };
   const isEmpty = turns.length === 0;
 
   return (
@@ -246,6 +254,7 @@ export function NinoAssistant({
                       setStates((current) => ({ ...current, [proposal.id]: { phase: "open", categoryId } }))
                     }
                     onConfirm={() => void confirm(proposal)}
+                    onLockedRoom={openLockedRooms}
                     onDismiss={() => dismiss(proposal)}
                     onUndo={() => void undo(proposal)}
                   />
@@ -341,6 +350,7 @@ function ProposalCard({
   categories,
   onCategory,
   onConfirm,
+  onLockedRoom,
   onDismiss,
   onUndo,
 }: {
@@ -349,6 +359,8 @@ function ProposalCard({
   categories: EnxovalCategory[];
   onCategory: (categoryId: string) => void;
   onConfirm: () => void;
+  /** Proposta em cômodo trancado (plano gratuito): no lugar de "Confirmar", o convite para abrir os cômodos. */
+  onLockedRoom: () => void;
   onDismiss: () => void;
   onUndo: () => void;
 }) {
@@ -370,7 +382,7 @@ function ProposalCard({
   }
   const action = proposal.action;
   const needsCategory = action.type === "create" && !action.category && !action.newCategoryName;
-  const options = proposal.categoryOptions?.length ? proposal.categoryOptions : categories;
+  const options = proposal.categoryOptions?.length ? proposal.categoryOptions : categories.filter((category) => !category.locked);
   const saving = state.phase === "saving";
   return (
     <div className="nino-card" aria-busy={saving}>
@@ -393,7 +405,7 @@ function ProposalCard({
           <AlertTriangle size={15} aria-hidden="true" /> {warning}
         </p>
       ))}
-      {needsCategory && (
+      {needsCategory && !proposal.lockedRoom && (
         <fieldset className="nino-card-rooms">
           <legend>Em qual ambiente?</legend>
           <div>
@@ -413,16 +425,22 @@ function ProposalCard({
         </fieldset>
       )}
       <div className="nino-card-actions">
-        <Button
-          variant="brand"
-          size="brand"
-          type="button"
-          className="button button-dark button-small"
-          onClick={onConfirm}
-          disabled={saving || (needsCategory && !state.categoryId)}
-        >
-          {saving ? "Salvando…" : "Confirmar"}
-        </Button>
+        {proposal.lockedRoom ? (
+          <Button variant="brand" size="brand" type="button" className="button button-dark button-small" onClick={onLockedRoom}>
+            <Lock size={16} aria-hidden="true" /> Abrir todos os cômodos
+          </Button>
+        ) : (
+          <Button
+            variant="brand"
+            size="brand"
+            type="button"
+            className="button button-dark button-small"
+            onClick={onConfirm}
+            disabled={saving || (needsCategory && !state.categoryId)}
+          >
+            {saving ? "Salvando…" : "Confirmar"}
+          </Button>
+        )}
         <Button variant="brand" size="brand" type="button" className="button button-outline button-small" onClick={onDismiss} disabled={saving}>
           Agora não
         </Button>

@@ -37,6 +37,7 @@ fetchEnxoval as fetchEnxovalRequest,
 fetchInvitations as fetchInvitationsRequest,
 inviteMember as inviteMemberRequest,
 logout as logoutRequest,
+openLockedRoom as openLockedRoomRequest,
 removeMember as removeMemberRequest,
 renameCategory as renameCategoryRequest,
 reorderCategories as reorderCategoriesRequest,
@@ -47,6 +48,9 @@ updateEnxoval as updateEnxovalRequest,
 updateItem as updateItemRequest,
 } from "../api";
 import { ItemRow } from "../components/ItemRow";
+import { LockedItemRow } from "../components/LockedRooms";
+import { lockedIds, lockedRoomError, openLockedRoomPaywall } from "../lockedRooms";
+import { computeRoomSlots, type LockedRoomReason } from "../../shared/lockedRooms";
 import { pickNextStep } from "../components/NextStepCard";
 import { type PlanningUpdates } from "../components/PurchasePlan";
 import { type UndoToastMessage } from "../components/UndoToast";
@@ -242,6 +246,16 @@ export function useWorkspace() {
   const [items, setItems] = useState<EnxovalItem[]>([]);
   const completionOrder = useItemCompletionOrder(items, activeEnxoval?.id);
   const [categories, setCategories] = useState<EnxovalCategory[]>([]);
+  // Casa toda com cadeado: cômodos abertos no plano gratuito (nulo no pago). As vagas saem dos cômodos (`locked`).
+  const [roomLimit, setRoomLimit] = useState<number | null>(null);
+  const lockedCategoryIds = useMemo(() => lockedIds(categories), [categories]);
+  const roomSlots = useMemo(() => computeRoomSlots(categories, roomLimit), [categories, roomLimit]);
+  /** Ação num cômodo trancado: abre o convite aos planos e devolve true para quem chamou parar ali. */
+  const guardLockedRoom = (categoryId: string | undefined, reason: LockedRoomReason) => {
+    if (!categoryId || !lockedCategoryIds.has(categoryId)) return false;
+    openLockedRoomPaywall(reason);
+    return true;
+  };
   const [activeCategoryId, setActiveCategoryId] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -371,6 +385,7 @@ export function useWorkspace() {
     setActiveEnxoval(workspace.enxoval);
     setMembers(workspace.members);
     setCategories(workspace.categories);
+    setRoomLimit(workspace.roomSlots?.limit ?? null);
     setItems(workspace.items);
     setActiveCategoryId("");
   };
@@ -386,6 +401,7 @@ export function useWorkspace() {
     setActiveEnxoval(data.activeEnxoval);
     setMembers(data.members);
     setCategories(data.categories);
+    setRoomLimit(data.roomSlots?.limit ?? null);
     setItems(data.items);
     const route =
       options?.route ?? parseAppRoute(window.location.pathname) ?? initialRoute;
@@ -1449,6 +1465,15 @@ export function useWorkspace() {
     id: string,
     updates: Partial<EnxovalItem> & ItemTrackingInput & ItemExtrasInput,
   ) => {
+    // Cômodo trancado (de onde o item sai ou para onde vai): o servidor recusaria; o convite abre na hora.
+    const lockedReason: LockedRoomReason =
+      typeof updates.categoryId === "string" ? "move"
+        : typeof updates.status === "string" || typeof updates.checked === "boolean" ? "status" : "edit_item";
+    if (
+      guardLockedRoom(items.find((item) => item.id === id)?.categoryId, lockedReason) ||
+      guardLockedRoom(updates.categoryId, "move")
+    )
+      throw lockedRoomError();
     const shouldOptimisticallyUpdate =
       Object.keys(updates).length === 1 &&
       (typeof updates.checked === "boolean" ||
@@ -1573,6 +1598,7 @@ export function useWorkspace() {
   ) => {
     if (!activeEnxoval)
       throw new Error("Selecione um enxoval antes de adicionar itens.");
+    if (guardLockedRoom(categoryId, "add_item")) throw lockedRoomError();
     // O limite do plano conta o que está no servidor: exclusões à espera do desfazer saem antes do item novo.
     await flushPendingDeletes();
 
@@ -1659,6 +1685,7 @@ export function useWorkspace() {
   };
 
   const openDeleteItem = (item: EnxovalItem) => {
+    if (guardLockedRoom(item.categoryId, "delete_item")) return;
     setDialogError("");
     setItemToDelete(item);
   };
@@ -2346,6 +2373,7 @@ export function useWorkspace() {
   const commitItemOrder = async (ids: string[]) => {
     if (!activeEnxoval || !activeCategory || isOrdering)
       throw new Error("Aguarde a operação atual.");
+    if (guardLockedRoom(activeCategory.id, "reorder")) throw lockedRoomError();
     setIsOrdering(true);
     setError("");
     try {
@@ -2368,6 +2396,7 @@ export function useWorkspace() {
     }
   };
   const openRenameCategory = (category: EnxovalCategory) => {
+    if (guardLockedRoom(category.id, "rename_room")) return;
     setCategoryToRename(category);
     setRenameCategoryName(category.name);
     setDialogError("");
@@ -2410,6 +2439,7 @@ export function useWorkspace() {
     ? items.filter((item) => item.categoryId === categoryToDelete.id).length
     : 0;
   const openDeleteCategory = (category: EnxovalCategory) => {
+    if (guardLockedRoom(category.id, "delete_room")) return;
     setCategoryToDelete(category);
     setDialogError("");
   };
@@ -2442,6 +2472,28 @@ export function useWorkspace() {
       setIsDialogSubmitting(false);
     }
   };
+  // Casa toda com cadeado: abrir um cômodo trancado com a vaga livre do plano gratuito (depois de excluir um aberto).
+  const [isOpeningRoom, setIsOpeningRoom] = useState(false);
+  const openRoomWithFreeSlot = async (category: EnxovalCategory) => {
+    if (!activeEnxoval || isOpeningRoom) return;
+    setIsOpeningRoom(true);
+    setError("");
+    try {
+      const result = await openLockedRoomRequest(activeEnxoval.id, category.id);
+      setCategories(result.categories);
+      setRoomLimit(result.roomSlots.limit);
+      showToast(`${category.name} está aberto para editar.`);
+    } catch (err) {
+      // Sem vaga (outra aba usou antes): o convite aos planos já abriu pelo código do limite.
+      if (!(err instanceof ApiError && err.code?.startsWith("LIMIT_REACHED")))
+        setError(err instanceof Error ? err.message : "Não foi possível abrir o cômodo.");
+    } finally {
+      setIsOpeningRoom(false);
+    }
+  };
+  const openAllRoomsPaywall = (reason: LockedRoomReason = "room_card") => openLockedRoomPaywall(reason);
+  const openLockedItem = useStableCallback(() => openLockedRoomPaywall("open_item"));
+  const activeCategoryLocked = Boolean(activeCategory && lockedCategoryIds.has(activeCategory.id));
   // Largura da barra lateral: cresce o bastante para o maior nome de ambiente caber inteiro, em uma linha.
   // Espaço fixo da linha (alça, ícone, contagem, editar, excluir e margens) somado à largura real do texto.
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
@@ -2585,7 +2637,19 @@ export function useWorkspace() {
     }
     return plans;
   }, [purchasePlan, activeEnxoval?.moveDate]);
-  const renderItem = (item: EnxovalItem, dragHandle?: React.ReactNode) => (
+  const renderItem = (item: EnxovalItem, dragHandle?: React.ReactNode) =>
+    lockedCategoryIds.has(item.categoryId) ? (
+      <LockedItemRow
+        key={item.id}
+        item={item}
+        categoryName={
+          activeCategory && !isSearching && !isShowingLatestChanges
+            ? undefined
+            : (categoryById.get(item.categoryId)?.name ?? item.category)
+        }
+        onTap={openLockedItem}
+      />
+    ) : (
     <ItemRow
       key={item.id}
       item={item}
@@ -2612,7 +2676,7 @@ export function useWorkspace() {
       onDelete={openDeleteItemStable}
       onCompletionChange={onItemCompletionChange}
     />
-  );
+    );
   // Nomes de quem já deu presente neste enxoval: o campo "De quem foi o presente?" sugere os mesmos.
   const knownGiftNames = useMemo(
     () =>
@@ -2625,7 +2689,8 @@ export function useWorkspace() {
     itemSortMode === "manual" &&
     !isSearching &&
     !hasItemFilters &&
-    Boolean(activeCategory);
+    Boolean(activeCategory) &&
+    !activeCategoryLocked;
 
   const handleLogout = async () => {
     clearSubscriptionStatus();
@@ -2753,6 +2818,11 @@ export function useWorkspace() {
     canReorderItems,
     commitItemOrder,
     renderItem,
+    roomSlots,
+    activeCategoryLocked,
+    isOpeningRoom,
+    openRoomWithFreeSlot,
+    openAllRoomsPaywall,
     weekGroups,
     setIsAddChoiceOpen,
     ninoPanel,

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/src/components/ui/button";
-import { Ellipsis, Pencil, Trash2 } from "@/src/components/icons";
+import { Ellipsis, Lock, Pencil, Trash2 } from "@/src/components/icons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,6 +11,7 @@ import { isDoneStatus } from "../itemStatus";
 import type { EnxovalCategory, EnxovalItem } from "../types";
 import { SortableList } from "./SortableList";
 import { RoomIcon } from "./RoomIcon";
+import "../lockedRooms.css";
 
 export function EnvironmentList({
   categories,
@@ -61,7 +62,7 @@ export function EnvironmentList({
       className={horizontal ? "environment-chips" : "environment-list"}
       render={(category, handle) => (
         <div
-          className={`environment-row ${activeId === category.id ? "active" : ""} ${activated === category.id ? "is-activating" : ""}`}
+          className={`environment-row ${activeId === category.id ? "active" : ""} ${activated === category.id ? "is-activating" : ""}${category.locked ? " is-locked" : ""}`}
           onAnimationEnd={event => finishActivation(category.id, event.animationName)}
         >
           {!horizontal && handle}
@@ -75,6 +76,13 @@ export function EnvironmentList({
           >
             {!horizontal && <RoomIcon name={category.name} />}
             <span>{category.name}</span>
+            {/* Casa toda com cadeado: o cômodo trancado do plano gratuito continua na lista, com o cadeado. */}
+            {category.locked && (
+              <span className="environment-lock">
+                <Lock size={14} aria-hidden="true" />
+                <span className="sr-only">, trancado no plano gratuito</span>
+              </span>
+            )}
             {horizontal
               ? <ChipCount {...countOf(items.filter((item) => item.categoryId === category.id))} />
               : <RoomProgress items={items.filter((item) => item.categoryId === category.id)} />}

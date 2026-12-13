@@ -23,6 +23,7 @@ export const LOCKED_ROOM_REASONS = [
   'rename_room',
   'delete_room',
   'room_card',
+  'overview',
   'nino'
 ] as const;
 export type LockedRoomReason = (typeof LOCKED_ROOM_REASONS)[number];

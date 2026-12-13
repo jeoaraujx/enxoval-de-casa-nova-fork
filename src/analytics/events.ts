@@ -31,6 +31,8 @@ export const EVENT_PROPERTIES = {
   nino_used: ['feature', 'outcome', 'source'],
   nino_opened: ['mode', 'entry'], nino_message: ['mode', 'outcome', 'proposals'], nino_action: ['tool', 'outcome', 'mode'], items_imported: ['count', 'failed', 'stopped', 'catalog_applied'],
   items_exported: ['format', 'count'], plans_viewed: ['source', 'reason'],
+  // Casa toda com cadeado: o que a pessoa tentou num cômodo trancado (sem nomes). Abrir com vaga livre: servidor.
+  locked_room_tapped: ['reason'],
   plan_selected: ['plan', 'source'],
   checkout_started: ['plan'], checkout_failed: ['plan'], checkout_canceled: [],
   subscription_activated: ['plan', 'trial'], subscription_canceled: [],

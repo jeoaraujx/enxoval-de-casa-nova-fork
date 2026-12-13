@@ -13,6 +13,7 @@ import {
   Upload,
 } from "@/src/components/icons";
 import { ApiError, createItem, matchCatalogNames } from "../api";
+import { openLockedRoomPaywall } from "../lockedRooms";
 import { capture } from '../analytics';
 import { ITEM_STATUS_META } from "../itemStatus";
 import type { EnxovalCategory, EnxovalItem } from "../types";
@@ -258,10 +259,20 @@ function ImportItemsDialog({
     setProgress({ done: 0, total: toImport.length });
     let ok = 0;
     const failed: Failure[] = [];
+    // Casa toda com cadeado: linhas de cômodos trancados no plano gratuito ficam de fora (o servidor recusaria).
+    const lockedNames = new Set(categories.filter((category) => category.locked).map((category) => normalizeText(category.name)));
+    let skippedLocked = 0;
     for (const [index, row] of toImport.entries()) {
       if (stopRef.current) {
         setStopped(true);
         break;
+      }
+      if (lockedNames.has(normalizeText(row.categoryName))) {
+        skippedLocked++;
+        failed.push({ line: row.line, message: `${row.categoryName} está trancado no plano gratuito.` });
+        setFailures([...failed]);
+        setProgress({ done: index + 1, total: toImport.length });
+        continue;
       }
       try {
         await createItem({
@@ -298,6 +309,7 @@ function ImportItemsDialog({
     setPhase("done");
     capture('items_imported', { count: ok, failed: failed.length, stopped: stopRef.current, catalog_applied: accepted.size });
     if (ok > 0) await onImported();
+    if (skippedLocked > 0) openLockedRoomPaywall("add_item");
   }
 
   const importing = phase === "importing";

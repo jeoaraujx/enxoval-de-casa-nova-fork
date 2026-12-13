@@ -1,13 +1,14 @@
 // Modo loja (Fase 11.6): na loja física, só o que falta, com letra grande, preço-alvo e medidas, para riscar rápido.
 // Funciona com sinal ruim: o retrato do enxoval fica no aparelho e as compras feitas sem conexão esperam numa fila.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowLeft, Check, PartyPopper, Search, ShoppingBag, TriangleAlert, X } from "../components/icons";
+import { ArrowLeft, Check, Lock, PartyPopper, Search, ShoppingBag, TriangleAlert, X } from "../components/icons";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { ItemCompletionDialog } from "../components/ItemCompletionDialog";
 import { RoomIcon } from "../components/RoomIcon";
 import { ApiError, updateItem as updateItemRequest } from "../api";
 import { capture } from "../analytics";
+import { lockedIds, openLockedRoomPaywall } from "../lockedRooms";
 import { cheapestOffer } from "../priceTracking";
 import { itemBand } from "../planning/purchasePlan";
 import {
@@ -21,6 +22,7 @@ import {
 } from "../storeOffline";
 import type { EnxovalCategory, EnxovalItem, EnxovalSummary } from "../types";
 import "./storeRoute.css";
+import "../lockedRooms.css";
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const wholeMoney = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
@@ -242,6 +244,7 @@ export default function StoreRoute({
       (!categoryId || item.categoryId === categoryId) &&
       (!term || normalize(`${item.name} ${item.description} ${item.selectedVariation ?? ""}`).includes(term)),
   );
+  const lockedRooms = useMemo(() => lockedIds(categories), [categories]);
   const groups = categories
     .map((category) => ({ category, items: visible.filter((item) => item.categoryId === category.id) }))
     .filter((group) => group.items.length > 0);
@@ -352,6 +355,11 @@ export default function StoreRoute({
             <h3>
               <span className="store-group-icon"><RoomIcon name={category.name} size={18} /></span>
               {category.name}
+              {category.locked && (
+                <span className="store-group-locked">
+                  <Lock size={14} aria-hidden="true" /> trancado
+                </span>
+              )}
               <small>{groupItems.length}</small>
             </h3>
             <ul>
@@ -387,8 +395,15 @@ export default function StoreRoute({
                       >
                         Vale a pena?
                       </Button>
-                      <Button variant="brand" size="brand" type="button" className="store-buy" onClick={() => setCompleting(item)}>
-                        <Check size={20} aria-hidden="true" /> Comprei
+                      {/* Cômodo trancado no plano gratuito: dá para ver o que falta, e "Comprei" abre o convite aos planos. */}
+                      <Button
+                        variant="brand"
+                        size="brand"
+                        type="button"
+                        className="store-buy"
+                        onClick={() => (lockedRooms.has(item.categoryId) ? openLockedRoomPaywall("status") : setCompleting(item))}
+                      >
+                        {lockedRooms.has(item.categoryId) ? <Lock size={18} aria-hidden="true" /> : <Check size={20} aria-hidden="true" />} Comprei
                       </Button>
                     </div>
                   </li>

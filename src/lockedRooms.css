@@ -1,0 +1,176 @@
+/* Casa toda com cadeado (plano gratuito). Variação A: cartão de abertura macio + lista limpa. Só cores --cm-*. */
+
+.locked-room-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px 14px;
+  margin: 0 0 18px;
+  padding: 18px;
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--cm-sand) 34%, var(--cm-bg));
+  color: var(--cm-text);
+}
+.locked-room-card-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--cm-bg) 70%, #fff);
+  color: var(--cm-primary-dark);
+}
+.locked-room-card-text {
+  min-width: 0;
+}
+.locked-room-card h3 {
+  margin: 2px 0 6px;
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.locked-room-card p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.locked-room-card .locked-room-card-slot {
+  margin-top: 6px;
+  font-weight: 700;
+  color: var(--cm-success);
+}
+.locked-room-card-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.locked-room-card-actions .button,
+.locked-house-note .button {
+  min-height: 44px;
+  white-space: normal;
+  text-align: center;
+}
+@media (max-width: 479px) {
+  .locked-room-card {
+    padding: 16px;
+  }
+  .locked-room-card-actions .button {
+    flex: 1 1 100%;
+  }
+}
+
+/* Item de cômodo trancado: igual a um item da lista, sem controles; o cadeado ocupa o lugar do marcador. */
+.item-row.is-locked {
+  background: color-mix(in oklab, var(--cm-bg) 80%, #fff);
+}
+.item-row.is-locked .item-title-button {
+  color: color-mix(in oklab, var(--cm-text) 78%, var(--cm-bg));
+}
+.item-row.is-locked:hover {
+  border-color: color-mix(in oklab, var(--cm-primary-dark) 35%, var(--cm-sand));
+}
+.locked-item-badge {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  flex-shrink: 0;
+  color: color-mix(in oklab, var(--cm-primary-dark) 80%, var(--cm-text));
+}
+
+/* Ambiente trancado na lista lateral e nos chips do celular. O seletor repetido vence as regras do nome do cômodo. */
+.environment-lock,
+.workspace-app .environment-row .environment-select > span.environment-lock.environment-lock {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: auto;
+  overflow: visible;
+  color: color-mix(in oklab, var(--cm-primary-dark) 80%, var(--cm-text));
+}
+.environment-row.is-locked .environment-select > span:not(.environment-lock) {
+  color: color-mix(in oklab, var(--cm-text) 75%, var(--cm-bg));
+}
+
+/* Visão geral: a casa inteira, com quantos cômodos estão abertos. */
+.locked-house-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 14px 0;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--cm-olive-soft) 26%, var(--cm-bg));
+  color: var(--cm-text);
+}
+.locked-house-note p {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.locked-house-note strong {
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 600;
+}
+@media (max-width: 479px) {
+  .locked-house-note .button {
+    flex: 1 1 100%;
+  }
+}
+
+/* Modo loja: selo no título do cômodo trancado. */
+.store-group-locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--cm-sand) 40%, var(--cm-bg));
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cm-primary-dark);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item-row.is-locked,
+  .locked-room-card .button {
+    transition: none;
+  }
+}
+
+/* Destaque no convite aos planos: a casa inteira e o que está trancado. */
+.paywall-locked-highlight {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--cm-sand) 34%, var(--cm-bg));
+  color: var(--cm-text);
+}
+.paywall-locked-highlight p {
+  margin: 0;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.paywall-locked-highlight strong {
+  font-family: var(--font-serif);
+  font-weight: 600;
+}
+.paywall-locked-highlight .locked-room-card-icon {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+}
