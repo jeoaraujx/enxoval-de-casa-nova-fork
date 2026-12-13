@@ -9,6 +9,7 @@ import { Check, ChevronDown, ChevronRight, Copy, ExternalLink, Gift, Link2, Lock
 import { Dialog } from '../components/Dialog';
 import { DatePicker } from '../components/DatePicker';
 import { useHousewarmingLive } from '../hooks/useHousewarmingLive';
+import { HousewarmingQuotaManager, quotaInboxText } from '../components/HousewarmingQuotas';
 
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Ops, tropeçamos aqui. Tente de novo.';
 const settingsKey = (settings: HousewarmingSettings | null) => settings && JSON.stringify([settings.slug, settings.title, settings.message, settings.eventDate,
@@ -232,6 +233,9 @@ export default function HousewarmingRoute({ enxoval, items, canEdit, onSavedItem
             </button>
           </div>
 
+          {data && <HousewarmingQuotaManager enxovalId={enxoval.id} data={data} items={items} canEdit={canEdit} busy={busy} onAction={action}
+            onUpdated={(next, message) => { setData(next); setStatus(message); }} onSavedItem={onSavedItem} onOpenPix={() => setActiveSheet('pix')} />}
+
           {canEdit && <div className="housewarming-savebar">
             <span className={dirty ? 'is-dirty' : undefined}>{!data?.list ? 'Convite ainda não salvo' : dirty ? 'Há alterações para salvar' : isLive ? 'Tudo salvo · convite no ar' : 'Tudo salvo · rascunho'}</span>
             <Button type="submit" variant="brand" size="brand" className="button button-dark" disabled={busy}>{busy ? 'Salvando…' : 'Salvar convite'}</Button>
@@ -249,14 +253,14 @@ export default function HousewarmingRoute({ enxoval, items, canEdit, onSavedItem
           <ol className="housewarming-inbox">{data?.inbox.map(entry => <li key={entry.id} className={!entry.readAt && !entry.cancelledAt ? 'is-new' : undefined}>
             <span className="housewarming-avatar" aria-hidden="true">{entry.name.trim().charAt(0).toLocaleUpperCase('pt-BR') || '?'}</span>
             <div>
-              <p><strong>{entry.name}</strong>{entry.kind === 'reservation' ? ` reservou ${entry.itemName}` : ' deixou um recado'}{!entry.readAt && !entry.cancelledAt && <span className="housewarming-badge">Novo</span>}</p>
+              <p><strong>{entry.name}</strong>{quotaInboxText(entry) ?? (entry.kind === 'reservation' ? ` reservou ${entry.itemName}` : ' deixou um recado')}{!entry.readAt && !entry.cancelledAt && <span className="housewarming-badge">Novo</span>}</p>
               <small>{new Date(entry.createdAt).toLocaleString('pt-BR')}{entry.email ? ` · ${entry.email}` : ''}</small>
               {entry.message && <blockquote>{entry.message}</blockquote>}
               {entry.cancelledAt ? <small>Reserva liberada</small> : entry.kind === 'reservation' && <div className="housewarming-actions">
                 {entry.itemStatus === 'researching' ? <>
-                  <Button variant="outline" disabled={busy} onClick={() => void action(async () => {
+                  {!entry.quotas && <Button variant="outline" disabled={busy} onClick={() => void action(async () => {
                     const saved = await updateItem(entry.itemId!, { status: 'received' }); onSavedItem(saved); setData(await fetchHousewarming(enxoval.id)); setStatus('Presente recebido. O carinho já ficou guardado no item.');
-                  })}><PackageCheck size={17} /> Já recebi este presente</Button>
+                  })}><PackageCheck size={17} /> Já recebi este presente</Button>}
                   {canEdit && <Button variant="ghost" disabled={busy} onClick={() => setReleasing(entry.id)}>Liberar reserva</Button>}
                 </> : <span className="housewarming-badge">Item conquistado</span>}
               </div>}
@@ -369,7 +373,9 @@ export default function HousewarmingRoute({ enxoval, items, canEdit, onSavedItem
 
     <Dialog title="Liberar este presente?" isOpen={Boolean(releasing)} onClose={() => setReleasing(null)} busy={busy}>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <p>O item ficará disponível para outra pessoa reservar. Combine antes com quem escolheu o presente.</p>
+      <p>{data?.inbox.find(entry => entry.id === releasing)?.quotas
+        ? 'As cotas voltam a ficar disponíveis para outra pessoa. Combine antes com quem reservou, principalmente se o Pix já foi feito.'
+        : 'O item ficará disponível para outra pessoa reservar. Combine antes com quem escolheu o presente.'}</p>
       <div className="housewarming-actions"><Button variant="outline" disabled={busy} onClick={() => setReleasing(null)}>Manter reserva</Button>
         <Button disabled={busy} onClick={() => void action(async () => {
           await cancelHousewarmingReservation(enxoval.id, releasing!); setReleasing(null); setData(await fetchHousewarming(enxoval.id)); onRefresh(); setStatus('Reserva liberada.');

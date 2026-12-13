@@ -10,6 +10,7 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
 import { useHousewarmingLive } from '../hooks/useHousewarmingLive';
+import { QuotaGiftInfo, QuotaGuestForm } from './HousewarmingQuotas';
 
 const failure = (error: unknown) => error instanceof Error ? error.message : 'Ops, tropeçamos aqui. Tente de novo.';
 
@@ -224,9 +225,9 @@ export function HousewarmingPage() {
                   <li key={item.id} className={`housewarming-gift-card is-${item.availability}`}>
                     <span className="eyebrow">{item.category}</span>
                     <h3>{item.name}</h3>
-                    <span className="housewarming-availability">
+                    {item.quota && item.availability !== 'gifted' ? <QuotaGiftInfo quota={item.quota} /> : <span className="housewarming-availability">
                       {item.availability === 'available' ? 'À espera de carinho' : item.availability === 'reserved' ? 'Já reservado' : 'Já conquistado'}
-                    </span>
+                    </span>}
                     <Button
                       variant={item.availability === 'available' ? 'brand' : 'ghost'}
                       size={item.availability === 'available' ? 'brand' : undefined}
@@ -234,7 +235,7 @@ export function HousewarmingPage() {
                       disabled={item.availability !== 'available'}
                       onClick={() => setSelectedItem(item)}
                     >
-                      {item.availability === 'available' ? 'Presentear' : item.availability === 'reserved' ? 'Reservado' : 'Recebido'}
+                      {item.availability === 'available' ? (item.quota ? 'Dar cotas' : 'Presentear') : item.availability === 'reserved' ? (item.quota ? 'Cotas completas' : 'Reservado') : 'Recebido'}
                     </Button>
                   </li>
                 ))}
@@ -260,6 +261,8 @@ export function HousewarmingPage() {
 
     <footer className="housewarming-public-footer"><a href="/" aria-label="Casa Mia"><Brand compact /></a><p>Lista organizada com amor no Casa Mia.<br />Monte o seu enxoval também.</p>
       <Button asChild variant="brand" size="brand" className="button button-dark"><a href="/comecar">Começar grátis</a></Button><a href="/privacidade">Privacidade</a></footer>
-    {selectedItem && <GuestForm key={selectedItem.id} slug={slug} item={selectedItem} onSent={sent} onClose={() => setSelectedItem(null)} />}
+    {selectedItem && (selectedItem.quota
+      ? <QuotaGuestForm key={selectedItem.id} slug={slug} item={{ ...selectedItem, quota: selectedItem.quota }} onSent={sent} onClose={() => setSelectedItem(null)} />
+      : <GuestForm key={selectedItem.id} slug={slug} item={selectedItem} onSent={sent} onClose={() => setSelectedItem(null)} />)}
   </div>;
 }

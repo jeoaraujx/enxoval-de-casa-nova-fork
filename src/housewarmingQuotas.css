@@ -1,0 +1,248 @@
+/* Chá com cotas (HousewarmingQuotas). Variação A: cartão de abertura macio com uma ação principal e, abaixo, a lista
+   limpa. Sem animação (a barra de progresso só muda de largura), nada fixo sobre o conteúdo, 320 px sem rolagem lateral. */
+.quota-opening {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 18px;
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--cm-sand) 32%, var(--cm-bg));
+}
+.quota-opening h3 {
+  margin: 0;
+  font-family: var(--serif, "Fraunces", Georgia, serif);
+  font-weight: 500;
+  font-size: 20px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.quota-opening p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.quota-opening small {
+  font-size: 13px;
+  line-height: 1.45;
+  color: color-mix(in oklab, var(--cm-bg) 27%, var(--cm-text));
+}
+.quota-opening-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: var(--cm-primary-dark);
+  background: color-mix(in oklab, var(--cm-bg) 70%, #fff);
+  border-radius: 12px;
+}
+.quota-opening .button-dark {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 12px;
+  background: var(--cm-action);
+  color: #fff;
+  white-space: normal;
+  height: auto;
+}
+.quota-opening .button-dark:hover:not(:disabled) {
+  background: var(--cm-action-hover);
+}
+
+/* Moradores */
+.quota-manager {
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+  min-width: 0;
+}
+.quota-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.quota-row {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px 0;
+  border-bottom: 1px solid color-mix(in oklab, var(--cm-sand) 30%, #fff);
+}
+.quota-row:last-child {
+  border-bottom: 0;
+}
+.quota-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-width: 0;
+}
+.quota-row-head strong {
+  overflow-wrap: anywhere;
+}
+.quota-row-meta {
+  margin: 0;
+  font-size: 14px;
+  color: color-mix(in oklab, var(--cm-bg) 22%, var(--cm-text));
+}
+.quota-row small {
+  font-size: 13px;
+  line-height: 1.45;
+  color: color-mix(in oklab, var(--cm-bg) 27%, var(--cm-text));
+  overflow-wrap: anywhere;
+}
+.quota-row .housewarming-actions {
+  margin-top: 4px;
+}
+.quota-people {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.quota-people li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.quota-people blockquote {
+  margin: 4px 0 0;
+  padding-left: 10px;
+  border-left: 3px solid color-mix(in oklab, var(--cm-sand) 60%, #fff);
+  font-style: italic;
+}
+.quota-progress {
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--cm-sand) 35%, #fff);
+}
+.quota-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: color-mix(in oklab, var(--cm-olive-soft) 47%, var(--cm-success));
+}
+
+/* Convidados: o cartão do presente mostra quanto falta. */
+.quota-gift-info {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.housewarming-public .quota-gift-info p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* Diálogos: dividir (moradores) e reservar cotas (convidados). */
+.quota-form {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.quota-form label {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  font-weight: 700;
+}
+.casamia-dialog .quota-form select,
+.casamia-dialog .quota-form input,
+.casamia-dialog .quota-form textarea,
+.casamia-dialog .quota-pix textarea {
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+}
+.casamia-dialog .quota-form select {
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in oklab, var(--cm-sand) 51%, #fff);
+  border-radius: 8px;
+}
+.quota-mode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.casamia-dialog .quota-mode button {
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
+  border-radius: 999px;
+}
+.casamia-dialog .quota-mode button[aria-pressed="true"] {
+  border-color: var(--cm-primary-dark);
+  background: color-mix(in oklab, var(--cm-primary) 10%, var(--cm-bg));
+  color: var(--cm-primary-dark);
+  font-weight: 700;
+}
+.quota-stepper {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 10px;
+}
+.casamia-dialog .quota-stepper button {
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: 12px;
+}
+.quota-stepper output {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+}
+.quota-stepper output strong {
+  font-family: var(--serif, "Fraunces", Georgia, serif);
+  font-weight: 500;
+  font-size: 22px;
+}
+.quota-stepper output span {
+  font-size: 14px;
+}
+.quota-form small,
+.quota-pix small {
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.quota-preview {
+  background: color-mix(in oklab, var(--cm-olive-soft) 28%, var(--cm-bg));
+}
+.quota-pix {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.quota-pix img {
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  border-radius: 11px;
+}
+.quota-pix label {
+  display: grid;
+  gap: 7px;
+  font-weight: 700;
+}
+.quota-pix textarea {
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+.quota-confirm p {
+  margin: 0;
+}
+@media (max-width: 359px) {
+  .quota-opening {
+    padding: 16px;
+  }
+}
