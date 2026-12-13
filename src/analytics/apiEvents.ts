@@ -1,6 +1,7 @@
 import type { AuthUser } from '../types';
 import { DEFAULT_ITEM_STATUS, isItemStatus } from '../itemStatus';
 import type { AnalyticsEvent, AnalyticsProperties } from './events';
+import { HANDOVER_STEP_KEYS } from '../../shared/handover';
 
 export interface AnalyticsSink {
   capture: (event: AnalyticsEvent, properties?: AnalyticsProperties) => void;
@@ -48,6 +49,10 @@ export function recordApiSuccess(sink: AnalyticsSink, path: string, method: stri
   if (/^\/api\/enxovais\/[^/]+$/.test(route) && method === 'DELETE') capture('workspace_deleted');
   if (/^\/api\/enxovais\/[^/]+$/.test(route) && method === 'PATCH' && typeof input.monthlyBudgetCents === 'number') capture('monthly_budget_set');
   if (/^\/api\/enxovais\/[^/]+$/.test(route) && method === 'PATCH' && ['moveDate', 'spendingTier', 'state', 'city'].some(key => key in input)) capture('planning_updated');
+  if (/^\/api\/enxovais\/[^/]+\/handover$/.test(route) && method === 'PUT' && typeof input.keysExpectedOn === 'string') capture('handover_date_set', { off_plan: input.offPlan === true });
+  if (/^\/api\/enxovais\/[^/]+\/handover\/steps\/[^/]+$/.test(route) && method === 'PATCH' && input.done === true) {
+    capture('handover_step_done', { step: typeof data.key === 'string' && HANDOVER_STEP_KEYS.includes(data.key) ? data.key : 'custom' });
+  }
   if (route === '/api/products/extract') capture('product_imported', { has_price: typeof data.priceCents === 'number' });
   if (/^\/api\/items\/[^/]+\/price-history$/.test(route)) capture('price_history_viewed');
   if (/^\/api\/enxovais\/[^/]+\/invitations$/.test(route) && method === 'POST') capture('invitation_sent');

@@ -1,0 +1,568 @@
+/* "Até a chave" (topo do Planejamento). Variação A: cartão de abertura macio, tingido de areia, com uma ação
+   principal; abaixo, a linha do tempo em lista limpa, agrupada por espaço em branco, numa coluna só.
+   Cores só por color-mix das cores-base de src/index.css. */
+
+.hv {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* Cartão de abertura */
+.hv-open {
+  display: grid;
+  gap: 8px;
+  padding: 22px 22px 20px;
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--cm-sand) 34%, var(--cm-bg));
+  min-width: 0;
+}
+.hv-open-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--cm-primary-dark);
+}
+.hv-open h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-variation-settings: "SOFT" 100;
+  font-size: clamp(24px, 2.6vw, 30px);
+  font-weight: 500;
+  line-height: 1.18;
+  letter-spacing: -0.015em;
+  color: var(--cm-text);
+  overflow-wrap: anywhere;
+}
+.hv-open p {
+  margin: 0;
+  max-width: 62ch;
+  font-size: 15px;
+  line-height: 1.6;
+  color: color-mix(in oklab, var(--cm-bg) 18%, var(--cm-text));
+  overflow-wrap: anywhere;
+}
+.hv-open.is-loading p {
+  color: color-mix(in oklab, var(--cm-bg) 30%, var(--cm-text));
+}
+.hv-open-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+.hv-open-actions .button {
+  min-height: 48px;
+  white-space: normal;
+  text-align: center;
+}
+
+/* Botão de texto: ação secundária sem caixa, com alvo de toque de 44 px. */
+.hv-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: none;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cm-primary-dark);
+  white-space: normal;
+  text-align: left;
+}
+.hv-text-button:hover:not(:disabled) {
+  color: var(--cm-action-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hv-text-button:disabled {
+  opacity: 0.55;
+}
+
+.hv-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--cm-primary) 12%, #fff);
+  color: color-mix(in oklab, var(--cm-primary-dark) 88%, #000);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.hv-error svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.hv-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: color-mix(in oklab, var(--cm-bg) 22%, var(--cm-text));
+  overflow-wrap: anywhere;
+}
+
+/* Linha do tempo: um trilho fino à esquerda e um ponto por mês. */
+.hv-timeline {
+  --hv-rail: 22px;
+  position: relative;
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.hv-timeline::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: calc(var(--hv-rail) / 2 - 1px);
+  width: 2px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--cm-sand) 55%, var(--cm-bg));
+}
+.hv-month,
+.hv-quiet {
+  position: relative;
+  padding: 12px 0 18px calc(var(--hv-rail) + 14px);
+  min-width: 0;
+}
+.hv-dot {
+  position: absolute;
+  top: 19px;
+  left: calc(var(--hv-rail) / 2 - 6px);
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--cm-bg);
+  border: 2px solid color-mix(in oklab, var(--cm-sand) 70%, var(--cm-text));
+}
+.hv-quiet .hv-dot {
+  top: 17px;
+  left: calc(var(--hv-rail) / 2 - 4px);
+  width: 8px;
+  height: 8px;
+  border-width: 0;
+  background: color-mix(in oklab, var(--cm-sand) 70%, var(--cm-bg));
+}
+.hv-month.is-current .hv-dot {
+  top: 17px;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  background: var(--cm-primary-dark);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--cm-primary) 18%, var(--cm-bg));
+}
+/* O mês atual ganha um fundo leve, para achar "onde estou" de relance. */
+.hv-month.is-current {
+  margin-left: -8px;
+  padding-left: calc(var(--hv-rail) + 22px);
+  padding-right: 14px;
+  border-radius: 11px;
+  background: color-mix(in oklab, var(--cm-sand) 16%, #fff);
+}
+.hv-month.is-current .hv-dot {
+  left: calc(var(--hv-rail) / 2);
+}
+
+.hv-quiet p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: color-mix(in oklab, var(--cm-bg) 26%, var(--cm-text));
+}
+.hv-quiet strong {
+  font-weight: 700;
+  color: color-mix(in oklab, var(--cm-bg) 12%, var(--cm-text));
+}
+
+.hv-month-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.hv-month-head h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-variation-settings: "SOFT" 100;
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.2px;
+  color: var(--cm-text);
+}
+.hv-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hv-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.hv-tag.is-current {
+  background: color-mix(in oklab, var(--cm-primary) 16%, #fff);
+  color: color-mix(in oklab, var(--cm-primary-dark) 92%, #000);
+}
+.hv-tag.is-keys,
+.hv-tag.is-move {
+  background: color-mix(in oklab, var(--cm-olive-soft) 26%, #fff);
+  color: color-mix(in oklab, var(--cm-success) 78%, #000);
+}
+/* "Ficou para trás": areia, nunca vermelho. */
+.hv-tag.is-behind {
+  background: color-mix(in oklab, var(--cm-sand) 45%, #fff);
+  color: color-mix(in oklab, var(--cm-bg) 10%, var(--cm-text));
+}
+
+/* Etapas */
+.hv-steps {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hv-step {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 4px 8px;
+  align-items: start;
+  min-width: 0;
+}
+.hv-check {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -8px;
+  border-radius: 999px;
+  background: none;
+}
+.hv-check-circle {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in oklab, var(--cm-sand) 60%, var(--cm-text));
+  background: #fff;
+  color: #fff;
+  transition: background 0.2s, border-color 0.2s;
+}
+.hv-check:hover:not(:disabled) .hv-check-circle {
+  border-color: var(--cm-primary-dark);
+}
+.hv-check:focus-visible .hv-check-circle {
+  border-color: var(--cm-primary-dark);
+  box-shadow: inset 0 0 0 2px var(--cm-primary-dark);
+}
+.hv-step.is-done .hv-check-circle {
+  border-color: var(--cm-olive-soft);
+  background: var(--cm-olive-soft);
+}
+.hv-step-body {
+  display: grid;
+  gap: 2px;
+  padding-top: 10px;
+  min-width: 0;
+}
+.hv-step-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--cm-text);
+  overflow-wrap: anywhere;
+}
+.hv-step.is-done .hv-step-title {
+  font-weight: 600;
+  color: color-mix(in oklab, var(--cm-bg) 25%, var(--cm-text));
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in oklab, var(--cm-olive-soft) 80%, var(--cm-text));
+}
+.hv-step-state {
+  display: inline;
+  color: var(--cm-success);
+  text-decoration: none;
+}
+.hv-step.is-done .hv-step-state {
+  display: inline-block;
+  margin-left: 2px;
+}
+.hv-step-hint,
+.hv-step-meta {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: color-mix(in oklab, var(--cm-bg) 22%, var(--cm-text));
+  overflow-wrap: anywhere;
+}
+.hv-step-meta {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cm-success);
+}
+.hv-step-meta.is-muted {
+  color: color-mix(in oklab, var(--cm-bg) 26%, var(--cm-text));
+}
+.hv-behind-note {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: color-mix(in oklab, var(--cm-bg) 22%, var(--cm-text));
+}
+.hv-step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+}
+.hv-step-actions .button-small {
+  min-height: 44px;
+  margin-right: 4px;
+  white-space: normal;
+}
+.hv-step-actions .hv-text-button {
+  font-size: 13px;
+  font-weight: 600;
+  color: color-mix(in oklab, var(--cm-bg) 14%, var(--cm-text));
+}
+.hv-step-actions .hv-text-button:hover:not(:disabled) {
+  color: var(--cm-primary-dark);
+}
+.hv-undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--cm-success);
+  overflow-wrap: anywhere;
+}
+
+/* Checklist da vistoria e etapas escondidas */
+.hv-checklist [data-slot="collapsible-trigger"],
+.hv-hidden [data-slot="collapsible-trigger"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 4px;
+  background: none;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cm-primary-dark);
+  text-align: left;
+}
+.hv-checklist[data-state="open"] [data-slot="collapsible-trigger"] > svg:last-child,
+.hv-hidden[data-state="open"] [data-slot="collapsible-trigger"] > svg:last-child {
+  transform: rotate(180deg);
+}
+.hv-checklist ul {
+  display: grid;
+  gap: 4px;
+  margin: 2px 0 6px;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: color-mix(in oklab, var(--cm-bg) 14%, var(--cm-text));
+}
+.hv-hidden ul {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hv-hidden li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  font-size: 14px;
+  color: color-mix(in oklab, var(--cm-bg) 18%, var(--cm-text));
+}
+.hv-hidden li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Compras e orçamento do mês */
+.hv-buy,
+.hv-budget {
+  margin-top: 10px;
+}
+.hv-buy-line,
+.hv-budget {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  margin-bottom: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: color-mix(in oklab, var(--cm-bg) 14%, var(--cm-text));
+  font-variant-numeric: tabular-nums;
+}
+.hv-buy-line {
+  margin: 0;
+}
+.hv-buy-line > svg,
+.hv-budget > svg {
+  margin-top: 3px;
+  color: color-mix(in oklab, var(--cm-bg) 30%, var(--cm-text));
+}
+.hv-buy-line > span,
+.hv-budget > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hv-buy-line strong {
+  font-weight: 700;
+  color: var(--cm-text);
+}
+.hv-buy-names {
+  color: color-mix(in oklab, var(--cm-bg) 22%, var(--cm-text));
+}
+.hv-buy small,
+.hv-budget small {
+  font-size: 12px;
+  line-height: 1.5;
+  color: color-mix(in oklab, var(--cm-bg) 26%, var(--cm-text));
+}
+/* Passou do limite previsto: salmão, sem alarme. */
+.hv-budget.is-over small {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 2px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--cm-primary) 14%, #fff);
+  color: color-mix(in oklab, var(--cm-primary-dark) 90%, #000);
+}
+.hv-empty {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: color-mix(in oklab, var(--cm-bg) 28%, var(--cm-text));
+}
+
+/* Diálogos */
+.hv-form {
+  display: grid;
+  gap: 16px;
+}
+.hv-form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.hv-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.hv-field button.casamia-select-trigger {
+  width: 100%;
+  min-height: 46px;
+  font-size: 16px;
+}
+.hv-form-hint,
+.hv-form-title {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: color-mix(in oklab, var(--cm-bg) 20%, var(--cm-text));
+  overflow-wrap: anywhere;
+}
+.hv-form-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cm-text);
+}
+.hv-count {
+  font-size: 12px;
+  color: color-mix(in oklab, var(--cm-bg) 30%, var(--cm-text));
+}
+.casamia-dialog .hv-check-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
+  color: var(--cm-text);
+}
+.casamia-dialog .hv-check-field input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.hv-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.hv-form-actions .button {
+  flex: 1 1 160px;
+  white-space: normal;
+}
+
+@media (max-width: 480px) {
+  .hv-open {
+    padding: 20px 18px 18px;
+  }
+  .hv-open-actions .button-dark {
+    width: 100%;
+  }
+  .hv-timeline {
+    --hv-rail: 16px;
+  }
+  .hv-month,
+  .hv-quiet {
+    padding-left: calc(var(--hv-rail) + 10px);
+  }
+  .hv-month.is-current {
+    margin-left: -6px;
+    padding-left: calc(var(--hv-rail) + 16px);
+    padding-right: 10px;
+  }
+  .hv-month.is-current .hv-dot {
+    left: calc(var(--hv-rail) / 2 - 2px);
+  }
+  .hv-form-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hv-check-circle,
+  .hv-checklist [data-slot="collapsible-trigger"] > svg,
+  .hv-hidden [data-slot="collapsible-trigger"] > svg {
+    transition: none;
+  }
+}

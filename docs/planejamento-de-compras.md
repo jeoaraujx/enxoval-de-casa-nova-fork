@@ -2,6 +2,8 @@
 
 Responde a três perguntas: **quando** comprar cada item, **quanto** costuma custar em cada fase da mudança e **se o que a pessoa já registrou está dentro do esperado**. Também faz o catálogo respeitar a cidade.
 
+No topo da tela fica a seção **Até a chave** (previsão das chaves e plano mês a mês com as etapas da entrega, as compras e o orçamento de cada mês): ver `docs/da-assinatura-a-chave-2026-12-13.md`.
+
 Código: `src/planning/` (lógica pura, sem React nem banco), `src/components/PurchasePlan.tsx` (tela), `src/onboarding/regions.ts` e `catalog.ts` (cidades e catálogo regional). Testes: `npm run test:purchase-plan` (lógica) e `npm run test:planning-db` (API e migração, PostgreSQL).
 
 ## Semana de compra
