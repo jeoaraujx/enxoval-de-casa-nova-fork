@@ -50,6 +50,8 @@ import {
   ReportDialog,
   Stars,
 } from '../components/CondoDialogs';
+import { CondoFloorPlans } from '../components/CondoFloorPlans';
+import type { EnxovalCategory } from '../types';
 import '../condo.css';
 
 const ACTIVE_KEY = 'casamia.condoActive';
@@ -77,7 +79,8 @@ type DialogState =
   | { kind: 'confirm'; title: string; text: string; confirmLabel: string; run: () => Promise<CondoDetail>; done: string }
   | null;
 
-export default function CondoRoute() {
+/** O enxoval aberto serve às "Medidas da planta" (compartilhar e copiar medidas); o resto da tela não depende dele. */
+export default function CondoRoute({ enxovalId = null, categories = [] }: { enxovalId?: string | null; categories?: EnxovalCategory[] } = {}) {
   const [condos, setCondos] = useState<CondoListResponse | null>(null);
   const [activeId, setActiveId] = useState(readActive);
   const [detail, setDetail] = useState<CondoDetail | null>(null);
@@ -408,7 +411,8 @@ export default function CondoRoute() {
               </ul>
             )}
           </section>
-          {/* Espaço reservado para "Medidas da planta" (feature Cabe no meu apê): mesma lista limpa, ligada a condo.id. */}
+          <CondoFloorPlans key={condo.id} condoId={condo.id} enxovalId={enxovalId} categories={categories} isOrganizer={isOrganizer}
+            onStatus={text => { setError(''); setStatus(text); }} />
         </>
       )}
       {dialogs}

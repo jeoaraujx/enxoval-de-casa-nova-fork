@@ -872,7 +872,7 @@ export default function App() {
                   enxoval={activeEnxoval!} items={items} canEdit={isOwner} onSavedItem={replaceItem} onRefresh={() => void handleRefresh()} />}
                 {hasEnxoval && workspaceView === "overview" && overview}
                 {hasEnxoval && workspaceView === "overview" && <CondoEntryCard onOpen={() => { setWorkspaceView("condo"); window.scrollTo({ top: 0 }); }} />}
-                {workspaceView === "condo" && <CondoRoute />}
+                {workspaceView === "condo" && <CondoRoute enxovalId={activeEnxoval?.id ?? null} categories={categories} />}
                 {hasEnxoval && workspaceView === "list" && (
                   <ListRoute workspace={workspace} overview={overview} />
                 )}

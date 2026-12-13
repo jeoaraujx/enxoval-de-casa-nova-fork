@@ -1,0 +1,124 @@
+/* Medidas da planta no Meu condomínio. Variação A: cartão de abertura macio (tingido de sálvia, 18 px, sem borda)
+   quando ainda não há planta; depois, a mesma lista limpa das outras seções. Cores só da paleta Linho Terracota. */
+
+.floor-plans-opening {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 22px 20px;
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--cm-olive-soft) 26%, var(--cm-bg));
+  min-width: 0;
+}
+.floor-plans-opening h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 22px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.floor-plans-opening p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: color-mix(in oklab, var(--cm-bg) 18%, var(--cm-text));
+  overflow-wrap: anywhere;
+}
+.floor-plans-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  color: var(--cm-success);
+  background: color-mix(in oklab, var(--cm-olive-soft) 30%, #fff);
+}
+
+/* ---- Diálogos ---- */
+.floor-plans-dialog small {
+  font-weight: 600;
+  font-size: 13px;
+  color: color-mix(in oklab, var(--cm-bg) 27%, var(--cm-text));
+}
+.floor-plans-rooms {
+  display: grid;
+  gap: 18px;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.floor-plans-rooms legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-weight: 700;
+}
+.floor-plans-room {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.floor-plans-room .condo-check span {
+  overflow-wrap: anywhere;
+}
+.floor-plans-room.is-off .floor-plans-spaces {
+  opacity: 0.55;
+}
+.floor-plans-spaces {
+  margin: 0;
+  padding-left: 32px;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+  color: color-mix(in oklab, var(--cm-bg) 27%, var(--cm-text));
+  overflow-wrap: anywhere;
+}
+.floor-plans-room-name {
+  display: grid;
+  gap: 6px;
+  padding-left: 32px;
+  min-width: 0;
+}
+.floor-plans-room-name label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.floor-plans-copy-row {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  min-width: 0;
+}
+.floor-plans-copy-row label {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.floor-plans-copy-row .floor-plans-spaces {
+  padding-left: 0;
+}
+.floor-plans-dialog select,
+.floor-plans-dialog input:not([type="checkbox"]) {
+  min-height: 44px;
+  border-radius: 8px;
+  background: var(--cm-bg);
+}
+.floor-plans-locked,
+.floor-plans-nothing {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-top: 6px;
+}
+
+@media (max-width: 479px) {
+  .floor-plans-opening {
+    padding: 20px 18px;
+  }
+  .floor-plans-opening .button {
+    width: 100%;
+  }
+  .floor-plans-spaces,
+  .floor-plans-room-name {
+    padding-left: 0;
+  }
+}
