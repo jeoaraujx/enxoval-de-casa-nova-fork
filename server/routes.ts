@@ -28,7 +28,9 @@ import { isBuyWeek, MAX_BUY_WEEK, MIN_BUY_WEEK, type ItemPriority, type ItemTimi
 import { cityById, cityMatchesState } from '../src/onboarding/regions.ts';
 import { ScrapeError, rememberPreview, scrapeProduct } from './services/productScraper.ts';
 import { findOrCreateTrackedProduct, requireTrackableUrl } from './trackedProducts.ts';
-import { assertCanAddItem, assertCanCreateEnvironment, assertCanCreateEnxoval, effectivePlanSql, subscriptionRequired, trimToLimits } from './freemium.ts';
+import { assertCanAddItem, assertCanCreateEnxoval, effectivePlanSql, subscriptionRequired } from './freemium.ts';
+import { assertRoomUnlocked, assignFreeSlots, isRoomLocked, loadRoomAccess, lockedRoomError, markRoomOpen, reserveSlotForNewRoom } from './lockedRooms/access.ts';
+import { registerLockedRoomRoutes } from './lockedRooms/routes.ts';
 import { registerBillingRoutes, recoverBillingAccess } from './billing.ts';
 import { registerProfileRoutes } from './profile.ts';
 import { registerGoogleAuthRoutes, type GoogleOAuthEndpoints } from './googleAuth.ts';
@@ -280,11 +282,12 @@ function serializeTimestamp(value: string | Date) {
   return value instanceof Date ? value.toISOString() : value;
 }
 
-function mapCategory(row: CategoryRow): EnxovalCategory {
+function mapCategory(row: CategoryRow, locked = false): EnxovalCategory {
   return {
     id: row.id,
     name: row.name,
-    sortOrder: row.sort_order
+    sortOrder: row.sort_order,
+    locked
   };
 }
 
@@ -567,8 +570,10 @@ async function fetchMembers(queryable: Queryable, userId: string, enxovalId: str
   return result.rows.map(row => mapMember(row, enxovalId));
 }
 
-async function fetchCategories(queryable: Queryable, userId: string, enxovalId: string) {
+/** Ambientes com o cadeado do plano gratuito (`locked`) e as vagas de cômodo do enxoval. */
+async function fetchCategoriesWithSlots(queryable: Queryable, userId: string, enxovalId: string) {
   await requireEnxovalMember(queryable, userId, enxovalId);
+  const access = await loadRoomAccess(queryable, enxovalId);
 
   const result = await queryable.query<CategoryRow>(`
     SELECT id, name, sort_order
@@ -577,7 +582,11 @@ async function fetchCategories(queryable: Queryable, userId: string, enxovalId: 
     ORDER BY sort_order ASC, name ASC
   `, [enxovalId]);
 
-  return result.rows.map(mapCategory);
+  return { categories: result.rows.map(row => mapCategory(row, isRoomLocked(access, row.id))), roomSlots: access.slots };
+}
+
+async function fetchCategories(queryable: Queryable, userId: string, enxovalId: string) {
+  return (await fetchCategoriesWithSlots(queryable, userId, enxovalId)).categories;
 }
 
 async function fetchItems(queryable: Queryable, userId: string, enxovalId: string) {
@@ -595,14 +604,14 @@ async function fetchItems(queryable: Queryable, userId: string, enxovalId: strin
 async function fetchWorkspace(queryable: Queryable, userId: string, enxovalId: string): Promise<EnxovalWorkspace> {
   const enxoval = await fetchEnxoval(queryable, userId, enxovalId);
   const members = await fetchMembers(queryable, userId, enxovalId);
-  const categories = await fetchCategories(queryable, userId, enxovalId);
+  const { categories, roomSlots } = await fetchCategoriesWithSlots(queryable, userId, enxovalId);
   const items = await fetchItems(queryable, userId, enxovalId);
 
-  return { enxoval, members, categories, items };
+  return { enxoval, members, categories, items, roomSlots };
 }
 
 async function fetchBootstrap(user: AuthUser, requestedEnxovalId?: string): Promise<BootstrapData> {
-  if (user.mustChangePassword || !user.emailVerified) return { user, enxovais: [], activeEnxoval: null, members: [], categories: [], items: [] };
+  if (user.mustChangePassword || !user.emailVerified) return { user, enxovais: [], activeEnxoval: null, members: [], categories: [], items: [], roomSlots: null };
   if (user.plan === 'free' && !user.isGuest) {
     const recovered = await recoverBillingAccess(user.id);
     if (isAccountPlan(recovered.plan)) user = { ...user, plan: recovered.plan };
@@ -622,7 +631,8 @@ async function fetchBootstrap(user: AuthUser, requestedEnxovalId?: string): Prom
     activeEnxoval: workspace?.enxoval ?? null,
     members: workspace?.members ?? [],
     categories: workspace?.categories ?? [],
-    items: workspace?.items ?? []
+    items: workspace?.items ?? [],
+    roomSlots: workspace?.roomSlots ?? null
   };
 }
 
@@ -638,12 +648,17 @@ async function findCategory(queryable: Queryable, userId: string, enxovalId: str
   return result.rows[0] ? mapCategory(result.rows[0]) : null;
 }
 
-async function findOrCreateCategory(client: PoolClient, userId: string, enxovalId: string, name: string, preferredOrder?: number) {
+async function findOrCreateCategory(client: PoolClient, userId: string, enxovalId: string, name: string, preferredOrder?: number, options: { seeding?: boolean } = {}) {
   await requireEnxovalMember(client, userId, enxovalId);
 
-  // Um ambiente com esse nome já existe: é o mesmo, não conta no limite do plano.
-  const existing = await client.query('SELECT 1 FROM categories WHERE enxoval_id = $1 AND name = $2', [enxovalId, name]);
-  if (!existing.rowCount) await assertCanCreateEnvironment(client, enxovalId);
+  // Um ambiente com esse nome já existe: é o mesmo, não conta no limite do plano (e segue trancado, se estiver).
+  const existing = await client.query<CategoryRow>('SELECT id, name, sort_order FROM categories WHERE enxoval_id = $1 AND name = $2', [enxovalId, name]);
+  if (existing.rows[0]) {
+    return mapCategory(existing.rows[0], options.seeding ? false : isRoomLocked(await loadRoomAccess(client, enxovalId), existing.rows[0].id));
+  }
+  // O enxoval nasce com a casa inteira; as vagas do plano gratuito são distribuídas depois (`assignFreeSlots`).
+  // Fora disso, um cômodo novo no gratuito ocupa uma vaga livre.
+  const takesSlot = options.seeding ? false : await reserveSlotForNewRoom(client, enxovalId);
 
   const orderResult = await client.query<{ next_order: number }>(`
     SELECT COALESCE(MAX(sort_order), -1) + 1 AS next_order
@@ -658,10 +673,12 @@ async function findOrCreateCategory(client: PoolClient, userId: string, enxovalI
     RETURNING id, name, sort_order
   `, [randomUUID(), userId, enxovalId, name, preferredOrder ?? orderResult.rows[0]?.next_order ?? 0]);
 
+  if (takesSlot) await markRoomOpen(client, enxovalId, result.rows[0].id);
   return mapCategory(result.rows[0]);
 }
 
-async function seedEnxovalDefaults(client: PoolClient, userId: string, enxovalId: string, limits: PlanLimits) {
+/** Modelo padrão inteiro, em qualquer plano: no gratuito, os cômodos além das vagas nascem trancados. */
+async function seedEnxovalDefaults(client: PoolClient, userId: string, enxovalId: string) {
   const templateResult = await client.query<TemplateRow>(`
     SELECT id
     FROM enxoval_templates
@@ -681,10 +698,9 @@ async function seedEnxovalDefaults(client: PoolClient, userId: string, enxovalId
   `, [templateId]);
 
   const categoryIds = new Map<string, string>();
-  const keptCategories = limits.environments === null ? templateCategories.rows : templateCategories.rows.slice(0, limits.environments);
 
-  for (const templateCategory of keptCategories) {
-    const category = await findOrCreateCategory(client, userId, enxovalId, templateCategory.name, templateCategory.sort_order);
+  for (const templateCategory of templateCategories.rows) {
+    const category = await findOrCreateCategory(client, userId, enxovalId, templateCategory.name, templateCategory.sort_order, { seeding: true });
     categoryIds.set(templateCategory.id, category.id);
   }
 
@@ -695,14 +711,9 @@ async function seedEnxovalDefaults(client: PoolClient, userId: string, enxovalId
     ORDER BY sort_order ASC, name ASC
   `, [templateId]);
 
-  const itemsPerCategory = new Map<string, number>();
-
   for (const item of templateItems.rows) {
     const categoryId = categoryIds.get(item.category_id);
     if (!categoryId) continue;
-    const seeded = itemsPerCategory.get(categoryId) ?? 0;
-    if (limits.itemsPerEnvironment !== null && seeded >= limits.itemsPerEnvironment) continue;
-    itemsPerCategory.set(categoryId, seeded + 1);
 
     await client.query(`
       INSERT INTO items (id, user_id, enxoval_id, category_id, name, sort_order)
@@ -791,7 +802,7 @@ export function parseOnboardingPlan(value: unknown, allowEmptyItems = false, all
 
 async function seedEnxovalPlan(client: PoolClient, userId: string, enxovalId: string, plan: EnxovalPlan) {
   for (const [categoryIndex, planCategory] of plan.categories.entries()) {
-    const category = await findOrCreateCategory(client, userId, enxovalId, planCategory.name, categoryIndex);
+    const category = await findOrCreateCategory(client, userId, enxovalId, planCategory.name, categoryIndex, { seeding: true });
     if (planCategory.items.length === 0) continue;
 
     await client.query(`
@@ -839,12 +850,14 @@ async function insertEnxoval(
     VALUES ($1, $2, 'owner')
   `, [enxovalId, userId]);
 
-  // No plano gratuito o conteúdo inicial já nasce dentro do limite: os primeiros ambientes, com os primeiros itens.
+  // Casa toda com cadeado: o enxoval nasce com todos os ambientes e itens do plano, em qualquer plano. No gratuito, os
+  // primeiros ambientes na ordem do plano ocupam as vagas e ficam abertos; os outros nascem trancados.
   if (options.plan) {
-    await seedEnxovalPlan(client, userId, enxovalId, { categories: trimToLimits(options.plan.categories, limits) });
+    await seedEnxovalPlan(client, userId, enxovalId, options.plan);
   } else if (options.useDefaultTemplate !== false) {
-    await seedEnxovalDefaults(client, userId, enxovalId, limits);
+    await seedEnxovalDefaults(client, userId, enxovalId);
   }
+  if (limits.environments !== null) await assignFreeSlots(client, enxovalId, limits.environments);
   // Os itens do funil e do modelo já são do catálogo: o vínculo é só a resolução barata, sem consultar o Jev.
   const seeded = await client.query<{ id: string; name: string }>('SELECT id, name FROM items WHERE enxoval_id = $1', [enxovalId]);
   await linkItemsToCatalog(client, seeded.rows);
@@ -1157,6 +1170,7 @@ async function createItemForUser(input: { userId: string; enxovalId: string; nam
     } else {
       throw new HttpError(400, 'Ambiente é obrigatório.');
     }
+    await assertRoomUnlocked(client, input.enxovalId, category.id);
     await assertCanAddItem(client, input.enxovalId, category.id);
 
     // Item novo entra no topo da lista do ambiente (a importação de planilha pede "end" para manter a ordem das linhas).
@@ -1193,7 +1207,7 @@ async function createItemForUser(input: { userId: string; enxovalId: string; nam
 
     return {
       item: await fetchItemRow(client, itemId, input.enxovalId),
-      category,
+      category: { ...category, locked: false },
       unresolved
     };
   });
@@ -1229,6 +1243,8 @@ async function updateItemForUser(userId: string, itemId: string, body: unknown) 
     if (!current.rows[0]) throw new HttpError(404, 'Item não encontrado.');
 
     const enxovalId = current.rows[0].enxoval_id;
+    // Item em cômodo trancado (plano gratuito): dá para ver, não dá para mexer.
+    await assertRoomUnlocked(client, enxovalId, current.rows[0].category_id);
     const updates = body as Record<string, unknown>;
     const has = (key: string) => Object.prototype.hasOwnProperty.call(updates, key);
     const setClauses: string[] = [];
@@ -1330,8 +1346,11 @@ async function updateItemForUser(userId: string, itemId: string, body: unknown) 
     if (typeof updates.categoryId === 'string') {
       const category = await findCategory(client, userId, enxovalId, updates.categoryId);
       if (!category) throw new HttpError(404, 'Ambiente não encontrado.');
-      // Mover para outro ambiente conta como mais um item lá.
-      if (updates.categoryId !== current.rows[0].category_id) await assertCanAddItem(client, enxovalId, updates.categoryId);
+      // Mover para outro ambiente conta como mais um item lá, e o destino não pode estar trancado.
+      if (updates.categoryId !== current.rows[0].category_id) {
+        await assertRoomUnlocked(client, enxovalId, updates.categoryId);
+        await assertCanAddItem(client, enxovalId, updates.categoryId);
+      }
       addUpdate('category_id', updates.categoryId);
     }
 
@@ -1384,19 +1403,19 @@ async function updateItemForUser(userId: string, itemId: string, body: unknown) 
   return updated;
 }
 async function deleteItemForUser(userId: string, itemId: string) {
-  const result = await getPool().query<{ id: string; enxoval_id: string }>(`
-    DELETE FROM items i
-    WHERE i.id = $1
-      AND EXISTS (
-        SELECT 1
-        FROM enxoval_members em
-        WHERE em.enxoval_id = i.enxoval_id
-          AND em.user_id = $2
-      )
-    RETURNING id, enxoval_id
-  `, [itemId, userId]);
-
-  if (!result.rows[0]) throw new HttpError(404, 'Item não encontrado.');
+  await withTransaction(async client => {
+    const found = await client.query<{ enxoval_id: string; category_id: string }>(`
+      SELECT i.enxoval_id, i.category_id
+      FROM items i
+      INNER JOIN enxoval_members em ON em.enxoval_id = i.enxoval_id AND em.user_id = $2
+      WHERE i.id = $1
+      FOR UPDATE OF i
+    `, [itemId, userId]);
+    if (!found.rows[0]) throw new HttpError(404, 'Item não encontrado.');
+    // Excluir também é mexer: item de cômodo trancado fica onde está.
+    await assertRoomUnlocked(client, found.rows[0].enxoval_id, found.rows[0].category_id);
+    await client.query('DELETE FROM items WHERE id = $1', [itemId]);
+  });
 }
 
 async function reorderCategoriesForUser(userId: string, enxovalId: string, categoryIds: string[]) {
@@ -1473,6 +1492,7 @@ export function registerApiRoutes(app: Express, options?: { googleEndpoints?: Go
   registerItemOfferRoutes(router, { requireUser: requireCurrentUser, requireEnxovalMember, fetchItemRow });
   registerItemDocumentRoutes(router, { requireUser: requireCurrentUser, requireEnxovalMember, fetchItemRow });
   registerHousewarmingRoutes(router, { requireUser: requireCurrentUser, requireEnxovalMember });
+  registerLockedRoomRoutes(router, { requireUser: requireCurrentUser, requireEnxovalMember, fetchCategoriesWithSlots });
 
   // Foto de quem participa do enxoval (para o avatar do responsável pelo item). Só para quem está no mesmo enxoval.
   router.get('/enxovais/:id/members/:userId/avatar', asyncHandler(async (req, res) => {
@@ -2095,6 +2115,9 @@ export function registerApiRoutes(app: Express, options?: { googleEndpoints?: Go
     const enxovalId = requireText(req.body?.enxovalId, 'Enxoval');
     const name = requireEnvironmentName(req.body?.name);
     await requireEnxovalMember(getPool(), user.id, enxovalId);
+    const room = await getPool().query('SELECT 1 FROM categories WHERE id = $1 AND enxoval_id = $2', [req.params.id, enxovalId]);
+    if (!room.rowCount) throw new HttpError(404, 'Ambiente não encontrado.');
+    await assertRoomUnlocked(getPool(), enxovalId, req.params.id);
     try {
       const result = await getPool().query<CategoryRow>(
         'UPDATE categories SET name = $3, updated_at = now() WHERE id = $1 AND enxoval_id = $2 RETURNING id, name, sort_order',
@@ -2110,12 +2133,15 @@ export function registerApiRoutes(app: Express, options?: { googleEndpoints?: Go
   router.delete('/categories/:id', asyncHandler(async (req, res) => {
     const user = await requireCurrentUser(req);
     const enxovalId = requireText(req.query.enxovalId, 'Enxoval');
-    await requireEnxovalMember(getPool(), user.id, enxovalId);
-    // Os itens do ambiente são removidos junto (ON DELETE CASCADE).
-    const result = await getPool().query<{ id: string }>(
-      'DELETE FROM categories WHERE id = $1 AND enxoval_id = $2 RETURNING id',
-      [req.params.id, enxovalId]);
-    if (!result.rows[0]) throw new HttpError(404, 'Ambiente não encontrado.');
+    await withTransaction(async client => {
+      await requireEnxovalMember(client, user.id, enxovalId);
+      const room = await client.query('SELECT 1 FROM categories WHERE id = $1 AND enxoval_id = $2', [req.params.id, enxovalId]);
+      if (!room.rowCount) throw new HttpError(404, 'Ambiente não encontrado.');
+      // Cômodo trancado não sai; excluir um aberto devolve a vaga (a pessoa escolhe outro para abrir).
+      if (isRoomLocked(await loadRoomAccess(client, enxovalId, { lock: true }), req.params.id)) throw lockedRoomError();
+      // Os itens do ambiente são removidos junto (ON DELETE CASCADE).
+      await client.query('DELETE FROM categories WHERE id = $1 AND enxoval_id = $2', [req.params.id, enxovalId]);
+    });
     res.status(204).end();
   }));
 
@@ -2129,6 +2155,7 @@ export function registerApiRoutes(app: Express, options?: { googleEndpoints?: Go
       await requireEnxovalMember(client, user.id, enxovalId);
       const category = await client.query('SELECT id FROM categories WHERE id = $1 AND enxoval_id = $2 FOR UPDATE', [categoryId, enxovalId]);
       if (!category.rowCount) throw new HttpError(404, 'Ambiente não encontrado.');
+      await assertRoomUnlocked(client, enxovalId, categoryId);
       const existing = await client.query<{ id: string }>('SELECT id FROM items WHERE enxoval_id = $1 AND category_id = $2 FOR UPDATE', [enxovalId, categoryId]);
       const actual = new Set(existing.rows.map(item => item.id));
       if (actual.size !== itemIds.length || itemIds.some(id => !actual.has(id))) throw new HttpError(409, 'A lista mudou. Atualize os itens antes de reordenar.');

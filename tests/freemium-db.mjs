@@ -73,22 +73,23 @@ try {
     assert.ok(result.data.error, `${label}: a recusa explica o motivo`);
   };
 
-  // No plano gratuito, a conta acessa o app dentro dos limites (1 enxoval, 2 ambientes, 10 itens/ambiente).
+  // No plano gratuito, a conta acessa o app dentro dos limites (1 enxoval, 2 cômodos abertos, 10 itens novos por cômodo).
+  // Casa toda com cadeado: o enxoval nasce com o modelo inteiro, e os cômodos além das 2 vagas ficam trancados.
   const owner = person();
   const ownerUser = await register(owner, "dona@example.invalid");
   assert.equal(ownerUser.plan, 'free');
   const freeEnxoval = await owner('/enxovais', 'POST', { name: 'Casa Grátis', useDefaultTemplate: true });
   assert.equal(freeEnxoval.status, 201, JSON.stringify(freeEnxoval.data));
   const freeEnxovalId = freeEnxoval.data.enxoval.id;
-  assert.equal(freeEnxoval.data.categories.length, 2, 'gratuito corta para 2 ambientes');
-  for (const cat of freeEnxoval.data.categories) {
-    const count = freeEnxoval.data.items.filter(item => item.categoryId === cat.id).length;
-    assert.ok(count <= 10, `ambiente ${cat.name} tem no máximo 10 itens (${count})`);
-  }
+  assert.ok(freeEnxoval.data.categories.length > 2, 'gratuito mostra o modelo inteiro');
+  assert.equal(freeEnxoval.data.categories.filter(cat => !cat.locked).length, 2, 'gratuito deixa 2 cômodos abertos');
+  assert.ok(freeEnxoval.data.categories.slice(2).every(cat => cat.locked), 'os demais nascem trancados');
   expectLimit(await owner('/enxovais', 'POST', { name: 'Segundo' }), 'LIMIT_REACHED_ENXOVAIS', '2º enxoval no gratuito');
   expectLimit(await owner('/categories', 'POST', { enxovalId: freeEnxovalId, name: 'Varanda' }), 'LIMIT_REACHED_ENVIRONMENTS', '3º ambiente no gratuito');
   const freeCatId = freeEnxoval.data.categories[0].id;
-  let freeCatCount = freeEnxoval.data.items.filter(item => item.categoryId === freeCatId).length;
+  // Itens do modelo podem passar de 10 num cômodo aberto; o limite vale para os itens novos.
+  await query('DELETE FROM items WHERE category_id = $1', [freeCatId]);
+  let freeCatCount = 0;
   while (freeCatCount < 10) {
     assert.equal((await owner('/items', 'POST', { enxovalId: freeEnxovalId, categoryId: freeCatId, name: `Item ${freeCatCount}` })).status, 201);
     freeCatCount++;
@@ -120,7 +121,7 @@ try {
   await query("UPDATE users SET subscription_status = 'active' WHERE id = $1", [ownerUser.id]);
   assert.equal((await editor('/categories', 'POST', {enxovalId, name: 'Varanda'})).status, 201);
 
-  // No plano gratuito, o onboarding já cria o 1º enxoval cortado para 2 ambientes e até 10 itens/ambiente.
+  // No plano gratuito, o onboarding cria o 1º enxoval com o plano inteiro: 2 cômodos abertos e os demais trancados.
   const freeFunnel = person();
   await register(freeFunnel, 'funil-gratis@example.invalid');
   const freeAnswers = {...emptyAnswers, name: 'Funil Grátis', moment: 'casal', moveDate: '2027-01-12', moveDateAnswered: true,
@@ -129,11 +130,9 @@ try {
   const freePlan = generatePlan(freeAnswers);
   const freeFromPlan = await freeFunnel('/enxovais', 'POST', { name: freePlan.enxovalName, plan: toPayload(freePlan), profile: freeAnswers, userName: 'Funil Grátis' });
   assert.equal(freeFromPlan.status, 201, JSON.stringify(freeFromPlan.data));
-  assert.equal(freeFromPlan.data.categories.length, 2, 'onboarding gratuito corta para 2 ambientes');
-  for (const cat of freeFromPlan.data.categories) {
-    const count = freeFromPlan.data.items.filter(item => item.categoryId === cat.id).length;
-    assert.ok(count <= 10, `onboarding gratuito limita a 10 itens por ambiente (${count})`);
-  }
+  assert.deepEqual(freeFromPlan.data.categories.map(c => c.name), freePlan.categories.map(c => c.name), 'onboarding gratuito mantém todos os ambientes');
+  assert.equal(freeFromPlan.data.items.length, freePlan.categories.reduce((total, c) => total + c.items.length, 0), 'e todos os itens');
+  assert.deepEqual(freeFromPlan.data.categories.map(c => c.locked), freePlan.categories.map((_, index) => index >= 2), 'os 2 primeiros abertos');
 
   // O onboarding mantém todos os ambientes e itens durante o trial.
   const answers = {...emptyAnswers, name: 'Funil', moment: 'casal', moveDate: '2027-01-12', moveDateAnswered: true,

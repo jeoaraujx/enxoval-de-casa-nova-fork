@@ -13,7 +13,10 @@ export type AccountPlan = (typeof ACCOUNT_PLANS)[number];
 export interface PlanLimits {
   /** Enxovais dos quais a conta é dona. */
   enxovais: number | null;
-  /** Ambientes (cômodos) por enxoval. */
+  /**
+   * Ambientes (cômodos) abertos para editar em cada enxoval. No gratuito o enxoval mostra a casa inteira, e os
+   * cômodos além deste número ficam trancados (ver `shared/lockedRooms.ts`).
+   */
   environments: number | null;
   /** Itens em cada ambiente. */
   itemsPerEnvironment: number | null;
@@ -40,7 +43,7 @@ export function planLimits(plan: AccountPlan): PlanLimits {
   return plan === 'free' ? FREE_PLAN_LIMITS : UNLIMITED;
 }
 
-export const LIMIT_CODES = ['LIMIT_REACHED_ENXOVAIS', 'LIMIT_REACHED_ENVIRONMENTS', 'LIMIT_REACHED_ITEMS', 'LIMIT_REACHED_NINO'] as const;
+export const LIMIT_CODES = ['LIMIT_REACHED_ENXOVAIS', 'LIMIT_REACHED_ENVIRONMENTS', 'LIMIT_REACHED_ITEMS', 'LIMIT_REACHED_NINO', 'LIMIT_REACHED_LOCKED_ROOM'] as const;
 export type LimitCode = (typeof LIMIT_CODES)[number];
 
 export function isLimitCode(value: unknown): value is LimitCode {

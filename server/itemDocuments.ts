@@ -9,6 +9,7 @@ import { discardStoredObject, presignedDownloadUrl, readDocument, saveDatabaseBl
 import { uniqueZipName, ZipWriter } from './zip.ts';
 import { readReceiptImage, receiptDailyLimit, receiptReaderBusy } from './services/receiptReader.ts';
 import type { AuthUser, EnxovalItem, ItemDocument, ItemDocumentKind } from '../src/types.ts';
+import { assertItemRoomUnlocked } from './lockedRooms/access.ts';
 
 export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 export const MAX_DOCUMENTS_PER_ITEM = 20;
@@ -118,6 +119,8 @@ export function registerItemDocumentRoutes(router: Router, deps: DocumentDeps) {
       const fileName = cleanFileName(req.query.name, contentType, kind);
 
       const access = await itemEnxoval(getPool(), deps, user.id, req.params.id);
+      // Cômodo trancado no plano gratuito: os documentos que já existem continuam visíveis, mas não entram novos.
+      await assertItemRoomUnlocked(getPool(), req.params.id);
       // Confere os limites antes de gastar o envio ao bucket; a transação confere de novo, com o item travado.
       const checkLimits = async (queryable: Queryable) => {
         const counts = await queryable.query<{ item_total: number; used_bytes: string }>(`
@@ -201,6 +204,7 @@ export function registerItemDocumentRoutes(router: Router, deps: DocumentDeps) {
   router.post('/documents/:id/read-receipt', rateLimit(6, 10 * 60_000), asyncHandler(async (req, res) => {
     const user = await deps.requireUser(req);
     const document = await documentOf(getPool(), deps, user.id, req.params.id);
+    await assertItemRoomUnlocked(getPool(), document.item_id);
     res.set('Cache-Control', 'private, no-store');
     if (document.kind !== 'invoice' || !document.content_type.startsWith('image/'))
       throw new HttpError(415, 'A leitura automática aceita fotos de notas fiscais. Para PDF, preencha os dados manualmente.');
@@ -222,6 +226,7 @@ export function registerItemDocumentRoutes(router: Router, deps: DocumentDeps) {
     const user = await deps.requireUser(req);
     const item = await withTransaction(async client => {
       const document = await documentOf(client, deps, user.id, req.params.id);
+      await assertItemRoomUnlocked(client, document.item_id);
       await client.query('DELETE FROM item_documents WHERE id = $1', [document.id]);
       await client.query('UPDATE items SET updated_at = now() WHERE id = $1', [document.item_id]);
       return deps.fetchItemRow(client, document.item_id, document.enxoval_id);

@@ -5,6 +5,7 @@ import { getPool, withTransaction, type Queryable } from './database.ts';
 import { asyncHandler, HttpError, rateLimit } from './security.ts';
 import { findOrCreateTrackedProduct, requireTrackableUrl } from './trackedProducts.ts';
 import type { AuthUser, EnxovalItem } from '../src/types.ts';
+import { assertRoomUnlocked } from './lockedRooms/access.ts';
 
 export const MAX_OFFERS_PER_ITEM = 3;
 
@@ -32,10 +33,10 @@ interface OfferDeps {
   fetchItemRow: (queryable: Queryable, itemId: string, enxovalId: string) => Promise<EnxovalItem>;
 }
 
-/** Item do enxoval da pessoa, travado para a alteração das ofertas. */
+/** Item do enxoval da pessoa, travado para a alteração das ofertas (e fora de cômodo trancado). */
 async function lockItem(queryable: Queryable, deps: OfferDeps, userId: string, itemId: string) {
-  const result = await queryable.query<{ enxoval_id: string; name: string; price_basis: 'regular' | 'pix' }>(`
-    SELECT i.enxoval_id, i.name, i.price_basis
+  const result = await queryable.query<{ enxoval_id: string; category_id: string; name: string; price_basis: 'regular' | 'pix' }>(`
+    SELECT i.enxoval_id, i.category_id, i.name, i.price_basis
     FROM items i
     INNER JOIN enxoval_members em ON em.enxoval_id = i.enxoval_id AND em.user_id = $2
     WHERE i.id = $1
@@ -44,6 +45,8 @@ async function lockItem(queryable: Queryable, deps: OfferDeps, userId: string, i
   const item = result.rows[0];
   if (!item) throw new HttpError(404, 'Item não encontrado.');
   await deps.requireEnxovalMember(queryable, userId, item.enxoval_id);
+  // Lojas de um item em cômodo trancado (plano gratuito) só podem ser vistas.
+  await assertRoomUnlocked(queryable, item.enxoval_id, item.category_id);
   return item;
 }
 

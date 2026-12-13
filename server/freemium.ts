@@ -47,7 +47,10 @@ export function itemsLimitError(limit: number) {
     'LIMIT_REACHED_ITEMS');
 }
 
-/** Recusa um ambiente novo quando o enxoval já está no limite do plano. */
+/**
+ * @deprecated Conta todos os ambientes; desde a casa toda com cadeado o gratuito tem cômodos trancados além do limite.
+ * Para criar um cômodo use `findOrCreateCategory` (em `routes.ts`), que confere as vagas em `lockedRooms/access.ts`.
+ */
 export async function assertCanCreateEnvironment(client: PoolClient, enxovalId: string) {
   const { environments } = await lockEnxovalLimits(client, enxovalId);
   if (environments === null) return;
@@ -86,7 +89,10 @@ export async function assertCanCreateEnxoval(client: PoolClient, userId: string)
   return limits;
 }
 
-/** Corta o conteúdo inicial (funil ou modelo) ao que cabe no plano: os primeiros ambientes, com os primeiros itens. */
+/**
+ * @deprecated O enxoval do gratuito nasce com a casa inteira (cômodos além das vagas ficam trancados). Mantida só para
+ * quem ainda importa a função.
+ */
 export function trimToLimits<T extends { items: unknown[] }>(categories: T[], limits: PlanLimits): T[] {
   const kept = limits.environments === null ? categories : categories.slice(0, limits.environments);
   return limits.itemsPerEnvironment === null
