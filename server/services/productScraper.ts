@@ -17,6 +17,9 @@ import { BlockList, isIP, type LookupFunction } from 'node:net';
 import zlib from 'node:zlib';
 import * as cheerio from 'cheerio';
 import type { ScrapedProductPreview } from '../../src/types.ts';
+import type { Dimensions } from '../../shared/fit.ts';
+import { extractDimensions } from '../fit/extract.ts';
+import { rememberMeasureText } from '../fit/measureTextCache.ts';
 
 export type { ScrapedProductPreview };
 
@@ -526,6 +529,10 @@ interface Extracted {
   inStock?: boolean;
   voltages: Voltage[];
   colors: string[];
+  /** Medidas do produto (Cabe no meu apê) e o trecho da página para a leitura com IA, quando não houver medidas. */
+  dimensions?: Dimensions | null;
+  dimensionsSource?: string | null;
+  measureText?: string | null;
 }
 
 const emptyExtraction = (): Extracted => ({ voltages: [], colors: [] });
@@ -726,6 +733,10 @@ export function extractFromHtml(html: string, pageUrl: string): Extracted {
   extractJsonLd($, pageUrl, found);
   extractOpenGraph($, pageUrl, found);
   extractHeuristics($, found, pageUrl);
+  const measures = extractDimensions($);
+  found.dimensions = measures.dimensions;
+  found.dimensionsSource = measures.sourceText;
+  found.measureText = measures.measureText;
   return found;
 }
 
@@ -839,6 +850,9 @@ function mergeExtractions(...parts: (Extracted | null)[]): Extracted {
     merged.pixPriceCents ??= part.pixPriceCents;
     merged.currency ??= part.currency;
     merged.inStock ??= part.inStock;
+    merged.dimensions ??= part.dimensions;
+    merged.dimensionsSource ??= part.dimensionsSource;
+    merged.measureText ??= part.measureText;
     merged.voltages.push(...part.voltages);
     merged.colors.push(...part.colors);
   }
@@ -867,6 +881,8 @@ function buildPreview(url: string, finalUrl: string, found: Extracted): ScrapedP
     inStock: found.inStock ?? true,
     variations,
     suggestedCategory: suggestCategory(title),
+    ...(found.dimensions ? { dimensions: found.dimensions, dimensionsSource: found.dimensionsSource ?? null } : {}),
+    measurementsReadable: !found.dimensions && Boolean(found.measureText),
   };
 }
 
@@ -1034,7 +1050,9 @@ export async function scrapeProduct(rawUrl: string, options: ScrapeOptions = {})
     if (guessed) return { ...buildPreview(url, read.finalUrl, { ...emptyExtraction(), title: guessed }), partial: true };
     throw read.error ?? new ScrapeError('no_data', NO_DATA_MESSAGE);
   }
-  getLogger().info({ event: 'scraper.completed', url, finalUrl: read.finalUrl, trail, extracted: found }, 'Product scraping completed.');
+  if (!found.dimensions && found.measureText) rememberMeasureText(url, found.measureText);
+  const { measureText: _measureText, ...logged } = found;
+  getLogger().info({ event: 'scraper.completed', url, finalUrl: read.finalUrl, trail, extracted: logged }, 'Product scraping completed.');
   return buildPreview(url, read.finalUrl, found);
 }
 

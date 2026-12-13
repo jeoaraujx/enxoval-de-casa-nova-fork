@@ -188,6 +188,11 @@ export interface ScrapedProductPreview {
   suggestedRoom?: RoomKey | null;
   /** A loja não deixou ler a página: só o nome (tirado do próprio link) é confiável; preço e foto ficam por conta da pessoa. */
   partial?: boolean;
+  /** Cabe no meu apê: medidas lidas da ficha da loja (cm) e de onde vieram. */
+  dimensions?: import('../shared/fit').Dimensions;
+  dimensionsSource?: string | null;
+  /** Sem medidas na ficha, mas com texto que o Claude pode ler (POST /api/products/measurements). */
+  measurementsReadable?: boolean;
 }
 
 export interface PriceHistoryPoint {
