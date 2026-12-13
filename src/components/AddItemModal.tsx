@@ -34,6 +34,7 @@ import { MAX_INSTALLMENTS, PAYMENT_METHOD_LABEL } from "../planning/installments
 import { Dialog } from "./Dialog";
 import { QuantityStepper } from "./QuantityStepper";
 import { Select } from "./Select";
+import { LinkMeasuresNote, saveNewItemMeasures } from "./RoomMeasures";
 
 const NEW_CATEGORY_VALUE = "__new_category__";
 const PAYMENT_OPTIONS = [
@@ -64,7 +65,7 @@ interface AddItemModalProps {
     > &
       ItemTrackingInput &
       ItemExtrasInput,
-  ) => Promise<void> | void;
+  ) => Promise<EnxovalItem | void> | void;
   defaultCategoryId: string;
   categories: EnxovalCategory[];
   /** Quem participa do enxoval: "Quem vai comprar" só aparece com mais de uma pessoa. */
@@ -154,6 +155,7 @@ export function AddItemModal({
   const [importStatus, setImportStatus] = useState<"idle" | "loading" | "done" | "partial" | "error">("idle");
   const [importError, setImportError] = useState("");
   const [preview, setPreview] = useState<ScrapedProductPreview | null>(null);
+  const [linkMeasures, setLinkMeasures] = useState<Parameters<typeof saveNewItemMeasures>[1]>(null);
   const [priceBasis, setPriceBasis] = useState<PriceBasis>("regular");
   const [voltage, setVoltage] = useState("");
   const [color, setColor] = useState("");
@@ -466,7 +468,7 @@ export function AddItemModal({
     if (extras.paymentMethod === null) delete extras.paymentMethod;
 
     try {
-      await onAdd(
+      const created = await onAdd(
         trimmedName,
         categoryId === NEW_CATEGORY_VALUE ? undefined : categoryId,
         categoryId === NEW_CATEGORY_VALUE ? trimmedCategoryName : undefined,
@@ -491,6 +493,8 @@ export function AddItemModal({
             : {}),
         },
       );
+      // Medidas lidas do link (e que a pessoa deixou marcadas) vão para o item recém-criado.
+      if (created && preview && importStatus === "done") await saveNewItemMeasures(created.id, linkMeasures);
       onClose();
     } catch (err) {
       setError(
@@ -914,6 +918,9 @@ export function AddItemModal({
                   />
                 </div>
               </div>
+            )}
+            {importStatus === "done" && preview && (
+              <LinkMeasuresNote preview={preview} url={importUrl} enxovalId={enxovalId} onChange={setLinkMeasures} />
             )}
           </div>
         </section>

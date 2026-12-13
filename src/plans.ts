@@ -40,7 +40,7 @@ export function planLimits(plan: AccountPlan): PlanLimits {
   return plan === 'free' ? FREE_PLAN_LIMITS : UNLIMITED;
 }
 
-export const LIMIT_CODES = ['LIMIT_REACHED_ENXOVAIS', 'LIMIT_REACHED_ENVIRONMENTS', 'LIMIT_REACHED_ITEMS', 'LIMIT_REACHED_NINO'] as const;
+export const LIMIT_CODES = ['LIMIT_REACHED_ENXOVAIS', 'LIMIT_REACHED_ENVIRONMENTS', 'LIMIT_REACHED_ITEMS', 'LIMIT_REACHED_NINO', 'LIMIT_REACHED_MEASURE'] as const;
 export type LimitCode = (typeof LIMIT_CODES)[number];
 
 export function isLimitCode(value: unknown): value is LimitCode {

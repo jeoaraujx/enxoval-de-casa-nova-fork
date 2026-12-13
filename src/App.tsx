@@ -15,6 +15,7 @@ DropdownMenuTrigger,
 } from "./components/ui/dropdown-menu";
 import { WorkspaceAnalytics } from "./components/WorkspaceAnalytics";
 import { WorkspaceDialogs } from "./components/WorkspaceDialogs";
+import { RoomMeasuresHost } from "./components/RoomMeasures";
 import { WorkspaceLoading } from "./components/WorkspaceLoading";
 import { HousewarmingNotice } from './components/HousewarmingNotice';
 
@@ -945,6 +946,7 @@ export default function App() {
             <UndoToast message={toast} onDismiss={() => setToast(null)} />
           </div>
           <WorkspaceDialogs workspace={workspace} />
+          <RoomMeasuresHost enxovalId={activeEnxoval?.id} categories={categories} items={items} />
         </div>
       </SubscriptionAccess>
       <ProfileDialog

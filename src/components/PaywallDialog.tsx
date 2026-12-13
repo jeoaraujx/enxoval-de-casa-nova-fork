@@ -32,6 +32,7 @@ const TITLES: Record<LimitCode, string> = {
   LIMIT_REACHED_ITEMS: "Este cômodo está cheio de planos!",
   LIMIT_REACHED_ENXOVAIS: "Mais uma casa a caminho?",
   LIMIT_REACHED_NINO: "O Nino adorou ajudar hoje!",
+  LIMIT_REACHED_MEASURE: "Hoje lemos muitas medidas por você!",
 };
 
 const UNLOCKS = [

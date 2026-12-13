@@ -1,0 +1,516 @@
+/* "Cabe no meu apê": medidas do cômodo e do item. Variação A: cartão de abertura macio + lista limpa.
+   Só tokens --cm-*; raios: linha 8px, cartão 11px, abertura 18px, diálogo 12px; pílula só no selo. */
+
+/* ------------------------------------------------------------ cartão de abertura */
+.fit-opening {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--cm-sand) 32%, var(--cm-bg));
+  min-width: 0;
+}
+.fit-opening h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--cm-text);
+  overflow-wrap: anywhere;
+}
+.fit-opening p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: color-mix(in oklab, var(--cm-bg) 20%, var(--cm-text));
+}
+.fit-opening > .button,
+.fit-opening .fit-actions {
+  justify-self: start;
+}
+.fit-list-card {
+  margin: 0 0 14px;
+  background: color-mix(in oklab, var(--cm-olive-soft) 34%, var(--cm-bg));
+}
+
+/* ------------------------------------------------------------ ações */
+.fit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.fit-actions .button,
+.fit-opening .button,
+.fit-line .button {
+  min-height: 44px;
+  gap: 6px;
+  white-space: normal;
+}
+.fit-actions .button-text {
+  padding-inline: 6px;
+}
+.fit-link-button {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--cm-primary-dark);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.fit-room-link {
+  justify-self: start;
+  min-height: 44px;
+  font-size: 14px;
+}
+.fit-danger {
+  color: var(--cm-primary-dark);
+}
+
+/* ------------------------------------------------------------ diálogo */
+.casamia-dialog.fit-dialog {
+  border-radius: 12px 12px 0 0;
+}
+@media (min-width: 640px) {
+  .casamia-dialog.fit-dialog {
+    border-radius: 12px;
+    width: min(560px, calc(100vw - 48px));
+  }
+}
+.fit-dialog-body {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------ lista limpa de espaços */
+.fit-space-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fit-space {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 4px 10px 12px;
+  border-radius: 8px;
+  min-width: 0;
+}
+.fit-space + .fit-space {
+  border-top: 1px solid color-mix(in oklab, var(--cm-sand) 45%, #fff);
+}
+.fit-space.is-editing {
+  display: block;
+  padding: 12px;
+  background: color-mix(in oklab, var(--cm-bg) 60%, #fff);
+}
+.fit-space-text {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.fit-space-text strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cm-text);
+  overflow-wrap: anywhere;
+}
+.fit-space-text span {
+  font-size: 13px;
+  color: color-mix(in oklab, var(--cm-bg) 25%, var(--cm-text));
+  overflow-wrap: anywhere;
+}
+.fit-space-actions {
+  display: flex;
+  gap: 2px;
+}
+.fit-icon-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: color-mix(in oklab, var(--cm-bg) 20%, var(--cm-text));
+  cursor: pointer;
+}
+.fit-icon-button:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--cm-sand) 30%, var(--cm-bg));
+}
+.fit-icon-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.fit-space > .fit-field-error {
+  flex-basis: 100%;
+}
+
+/* ------------------------------------------------------------ formulário de espaço */
+.fit-space-form {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.fit-kinds,
+.fit-dimensions {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.fit-legend {
+  display: block;
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: color-mix(in oklab, var(--cm-bg) 18%, var(--cm-text));
+}
+.fit-kind-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fit-kind {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid color-mix(in oklab, var(--cm-sand) 80%, #fff);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--cm-text);
+  cursor: pointer;
+}
+.fit-kind[data-selected] {
+  border-color: var(--cm-primary-dark);
+  box-shadow: inset 0 0 0 1px var(--cm-primary-dark);
+  background: color-mix(in oklab, var(--cm-primary) 10%, var(--cm-bg));
+}
+.fit-kind input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.fit-kind:has(input:focus-visible) {
+  outline: 2px solid var(--cm-primary-dark);
+  outline-offset: 2px;
+}
+.casamia-dialog .fit-kind {
+  font-size: 15px;
+  color: var(--cm-text);
+}
+.fit-field {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+.fit-field input,
+.fit-input-unit input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in oklab, var(--cm-sand) 85%, var(--cm-text) 6%);
+  border-radius: 8px;
+  background: #fff;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  color: var(--cm-text);
+}
+.fit-field input:focus-visible,
+.fit-input-unit input:focus-visible {
+  outline: 2px solid var(--cm-primary-dark);
+  outline-offset: 1px;
+}
+.fit-input-unit input[aria-invalid="true"] {
+  border-color: var(--cm-primary-dark);
+}
+
+/* ------------------------------------------------------------ campos L × A × P */
+.fit-dimension-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.fit-dimension-grid[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.fit-dimension {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+}
+.fit-dimension label,
+.casamia-dialog .fit-dimension label {
+  font-size: 13px;
+  font-weight: 600;
+  color: color-mix(in oklab, var(--cm-bg) 18%, var(--cm-text));
+}
+.fit-input-unit {
+  position: relative;
+  min-width: 0;
+}
+.fit-input-unit input {
+  padding-right: 36px;
+}
+.fit-input-unit span {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 14px;
+  color: color-mix(in oklab, var(--cm-bg) 30%, var(--cm-text));
+  pointer-events: none;
+}
+@media (max-width: 359px) {
+  .fit-dimension-grid,
+  .fit-dimension-grid[data-count="2"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ------------------------------------------------------------ textos de apoio */
+.fit-hint,
+.fit-status {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: color-mix(in oklab, var(--cm-bg) 25%, var(--cm-text));
+}
+.fit-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 0;
+}
+.fit-field-error {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--cm-primary-dark);
+}
+
+/* ------------------------------------------------------------ seção "Medidas" do item */
+.fit-item-section {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.fit-place {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.fit-place .fit-legend {
+  margin-bottom: 0;
+}
+
+/* ------------------------------------------------------------ resultado */
+.fit-result {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 11px;
+  background: color-mix(in oklab, var(--cm-olive-soft) 28%, var(--cm-bg));
+  min-width: 0;
+}
+.fit-result[data-verdict="tight"] {
+  background: color-mix(in oklab, var(--cm-sand) 40%, var(--cm-bg));
+}
+.fit-result[data-verdict="doesnt_fit"] {
+  background: color-mix(in oklab, var(--cm-primary) 12%, var(--cm-bg));
+}
+.fit-result[data-verdict="unknown"] {
+  background: color-mix(in oklab, var(--cm-bg) 70%, #fff);
+}
+.fit-result-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--cm-text);
+}
+.fit-result-place {
+  color: color-mix(in oklab, var(--cm-bg) 25%, var(--cm-text));
+  overflow-wrap: anywhere;
+}
+.fit-result ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: color-mix(in oklab, var(--cm-bg) 15%, var(--cm-text));
+}
+.fit-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--cm-success);
+}
+[data-verdict="tight"] > .fit-dot,
+[data-verdict="tight"] .fit-dot {
+  background: color-mix(in oklab, var(--cm-sand) 50%, var(--cm-primary-dark));
+}
+[data-verdict="doesnt_fit"] > .fit-dot,
+[data-verdict="doesnt_fit"] .fit-dot {
+  background: var(--cm-primary-dark);
+}
+[data-verdict="unknown"] .fit-dot {
+  background: color-mix(in oklab, var(--cm-sand) 80%, var(--cm-text));
+}
+
+/* ------------------------------------------------------------ sugestão de medidas lidas do link */
+.fit-suggestion {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 11px;
+  background: color-mix(in oklab, var(--cm-sand) 28%, var(--cm-bg));
+  min-width: 0;
+}
+.fit-suggestion p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--cm-text);
+}
+.fit-suggestion .fit-hint {
+  margin: 0;
+}
+.fit-quote {
+  font-size: 13px;
+  font-style: italic;
+  color: color-mix(in oklab, var(--cm-bg) 25%, var(--cm-text));
+  overflow-wrap: anywhere;
+}
+.fit-new-item {
+  margin-top: 12px;
+}
+.fit-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--cm-text);
+  cursor: pointer;
+}
+.fit-check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--cm-action);
+}
+
+/* ------------------------------------------------------------ itens para conferir */
+.fit-warnings h4 {
+  margin: 0 0 6px;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--cm-text);
+}
+.fit-warnings ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fit-warnings li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px;
+  font-size: 14px;
+  color: color-mix(in oklab, var(--cm-bg) 20%, var(--cm-text));
+}
+.fit-warning-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 650;
+  color: var(--cm-text);
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------ linha curta na lista do ambiente */
+.fit-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 11px;
+  background: color-mix(in oklab, var(--cm-olive-soft) 22%, var(--cm-bg));
+  color: color-mix(in oklab, var(--cm-bg) 20%, var(--cm-text));
+  min-width: 0;
+}
+.fit-line > svg {
+  flex: none;
+}
+.fit-line p {
+  flex: 1 1 160px;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.fit-line-warning {
+  font-weight: 700;
+  color: var(--cm-primary-dark);
+}
+
+/* ------------------------------------------------------------ selo na linha do item */
+.item-fit-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  background: color-mix(in oklab, var(--cm-sand) 35%, var(--cm-bg));
+  color: color-mix(in oklab, var(--cm-primary-dark) 55%, var(--cm-text));
+}
+.item-fit-tag[data-verdict="doesnt_fit"] {
+  background: color-mix(in oklab, var(--cm-primary) 14%, var(--cm-bg));
+  color: var(--cm-primary-dark);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fit-status .animate-spin {
+    animation: none;
+  }
+}

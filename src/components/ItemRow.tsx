@@ -78,6 +78,7 @@ import "./itemCard.css";
 import { Select } from "./Select";
 import { FormBlock, StatusSegmented, statusFamily, TipButton, TipPanel, useTips } from "./ItemFormParts";
 import "./itemEditForm.css";
+import { FitBadge, ItemMeasuresSection, useMeasuresSummary, type ItemMeasuresHandle } from "./RoomMeasures";
 import { weekOptions } from "../planning/weekOptions";
 import { weekLabel } from "../planning/purchasePlan";
 import { ScribbledItemName } from "./ScribbledItemName";
@@ -280,6 +281,9 @@ export const ItemRow = memo(function ItemRow({
   const [error, setError] = useState("");
   const id = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
+  // "Cabe no meu apê": as medidas moram num store próprio; o bloco abre sozinho quando já há medidas.
+  const measuresRef = useRef<ItemMeasuresHandle>(null);
+  const measures = useMeasuresSummary(item);
   useEffect(() => {
     if (importStep !== 'choose') return;
     const frame = requestAnimationFrame(() => {
@@ -364,6 +368,7 @@ export const ItemRow = memo(function ItemRow({
   const isBlockOpen = (key: string) => Boolean(openBlocks[key]);
   const toggleBlock = (key: string) => setOpenBlocks((current) => ({ ...current, [key]: !current[key] }));
   const openBlock = (key: string) => setOpenBlocks((current) => ({ ...current, [key]: true }));
+  const measuresOpen = openBlocks.measures ?? measures.hasData;
   const tipButton = (key: string, subject: string) => (
     <TipButton subject={subject} open={tips.isOpen(key)} panelId={`${id}-tip-${key}`} onToggle={() => tips.toggle(key)} />
   );
@@ -459,6 +464,7 @@ export const ItemRow = memo(function ItemRow({
       if (ticket !== importTicket.current) return;
       capture("offer_added", { offers: saved.offers?.length ?? 0 });
       onReplace(saved);
+      if (preview) measuresRef.current?.applyPreview(preview, url);
       setLinkDraft("");
       // Só pergunta quando a leitura traz algo novo: outro nome ou um preço.
       const storeTitle = preview?.title?.replace(/\s+/g, ' ').trim() ?? '';
@@ -520,6 +526,13 @@ export const ItemRow = memo(function ItemRow({
       setBusy(false);
       return;
     }
+    const measureProblem = measuresRef.current?.validate();
+    if (measureProblem) {
+      setError(measureProblem);
+      openBlock("measures");
+      setBusy(false);
+      return;
+    }
     const installmentsValue = Number(installmentsText) || 1;
     const installmentCentsValue = installmentsValue > 1 ? centsOf(installmentText) || null : null;
     const extras: ItemExtrasInput = {};
@@ -574,6 +587,13 @@ export const ItemRow = memo(function ItemRow({
         changed_room: categoryId !== item.categoryId,
       };
       if (Object.values(edited).some(Boolean)) capture("item_edited", edited);
+      // Depois do item: as medidas conferem o "onde vai ficar" com o ambiente já salvo.
+      const measureError = await measuresRef.current?.commit();
+      if (measureError) {
+        setError(`O item foi salvo, mas as medidas não: ${measureError}`);
+        openBlock("measures");
+        return;
+      }
       setExpanded(false);
       saved = true;
     } catch (err) {
@@ -647,6 +667,7 @@ export const ItemRow = memo(function ItemRow({
             {quantity > 1 && (
               <span className="item-quantity-tag">{quantity} un.</span>
             )}
+            <FitBadge item={item} />
             {shared && assignee && (
               <AssigneeAvatar member={assignee} isMe={assignee.id === currentUserId} />
             )}
@@ -1296,6 +1317,19 @@ export const ItemRow = memo(function ItemRow({
                   </div>
                 </FormBlock>
               )}
+
+              <FormBlock id={`${id}-b-measures`} title="Medidas" summary={measures.summary}
+                open={measuresOpen} onToggle={() => setOpenBlocks((current) => ({ ...current, measures: !measuresOpen }))}>
+                <ItemMeasuresSection
+                  key={expanded ? "open" : "closed"}
+                  ref={measuresRef}
+                  item={item}
+                  draftName={name}
+                  draftCategoryId={categoryId}
+                  disabled={busy}
+                  onSuggestion={() => openBlock("measures")}
+                />
+              </FormBlock>
 
               {onReplace && (
                 <FormBlock id={`${id}-b-stores`} title="Links e lojas" summary={storesSummary}
