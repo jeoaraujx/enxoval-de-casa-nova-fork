@@ -39,7 +39,7 @@ interface ProfileRow {
 }
 
 /** O que o Jev precisa saber da casa: moradia, moradores, lugar, perfil de gasto e prazo. Nada de nome nem e-mail. */
-async function loadProfile(queryable: Queryable, enxovalId: string): Promise<JevProfile> {
+export async function loadProfile(queryable: Queryable, enxovalId: string): Promise<JevProfile> {
   const result = await queryable.query<ProfileRow>(
     `SELECT to_char(move_date, 'YYYY-MM-DD') AS move_date, state, city, spending_tier, onboarding_profile
      FROM enxovais WHERE id = $1`,

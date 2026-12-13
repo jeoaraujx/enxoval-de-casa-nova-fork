@@ -37,6 +37,8 @@ type ListWorkspace = Pick<
   | "categories"
   | "handleRefresh"
   | "setIsAddModalOpen"
+  | "openNino"
+  | "ninoStatus"
   | "handleCategoryListPointerDown"
   | "handleCategoryListPointerMove"
   | "handleCategoryListPointerEnd"
@@ -94,6 +96,8 @@ export default function ListRoute({
     categories,
     handleRefresh,
     setIsAddModalOpen,
+    openNino,
+    ninoStatus,
     handleCategoryListPointerDown,
     handleCategoryListPointerMove,
     handleCategoryListPointerEnd,
@@ -262,6 +266,17 @@ export default function ListRoute({
       >
         <ShoppingBag size={17} /> Estou na loja
       </Button>
+      {ninoStatus?.available && (
+        <Button
+          variant="brand"
+          size="brand"
+          type="button"
+          className="button button-outline button-small desktop-add-item"
+          onClick={() => openNino("box", "list_heading")}
+        >
+          <Sparkles size={17} /> Pedir ao Nino
+        </Button>
+      )}
       <Button
         variant="brand"
         size="brand"

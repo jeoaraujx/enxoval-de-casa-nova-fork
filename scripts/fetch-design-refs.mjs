@@ -176,7 +176,11 @@ export function parseSlugsFromReadme(markdown) {
   const re =
     /(?:\(\s*|href=["'])(?:https:\/\/(?:github\.com|raw\.githubusercontent\.com)\/VoltAgent\/awesome-design-md\/(?:(?:blob|tree)\/[^/\s"')]+\/|main\/))?design-md\/([a-zA-Z0-9._-]+)\/DESIGN\.md(?=[)"'\s#?])/g;
 
-  for (const match of String(markdown ?? '').matchAll(re)) {
+  // Desde 2026 o README lista cada referência pelo site getdesign.md (https://getdesign.md/<slug>/design-md); o arquivo
+  // continua em design-md/<slug>/DESIGN.md no repositório, que é de onde o script baixa.
+  const getdesign = /\(\s*https:\/\/getdesign\.md\/([a-zA-Z0-9._-]+)\/design-md\/?(?=[)\s#?])/g;
+  const text = String(markdown ?? '');
+  for (const match of [...text.matchAll(re), ...text.matchAll(getdesign)]) {
     const slug = match[1];
     if (slug && slug !== '.' && !slug.includes('..') && SAFE_SLUG_RE.test(slug)) {
       slugs.add(slug);
@@ -361,8 +365,9 @@ export function extractMetadataAndSections(markdown) {
   };
 }
 
-function buildGithubHeaders(extra = {}) {
-  const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+/** Cabeçalhos para a API do GitHub. O token só serve para o limite da API: arquivos públicos (raw) vão sem ele. */
+function buildGithubHeaders(extra = {}, withToken = true) {
+  const token = withToken ? process.env.GITHUB_TOKEN || process.env.GH_TOKEN : '';
   return {
     'User-Agent': 'casamia-design-refs',
     ...extra,
@@ -415,7 +420,7 @@ export async function fetchCatalogSlugs() {
   );
 
   const readmeRes = await fetch(README_RAW_URL, {
-    headers: buildGithubHeaders(),
+    headers: buildGithubHeaders({}, false),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!readmeRes.ok) {
@@ -440,7 +445,7 @@ export async function fetchDesignMd(slug) {
   assertSafeSlug(slug);
   const url = `${RAW_BASE_URL}/${encodeURIComponent(slug)}/DESIGN.md`;
   const res = await fetch(url, {
-    headers: buildGithubHeaders(),
+    headers: buildGithubHeaders({}, false),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 

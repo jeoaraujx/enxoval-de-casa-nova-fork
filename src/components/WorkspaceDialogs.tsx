@@ -13,6 +13,7 @@ ITEM_STATUSES,
 type ItemStatus,
 } from "../itemStatus";
 import { AddChoiceDialog } from "./AddChoiceDialog";
+import { NinoAssistant } from "./NinoAssistant";
 import { AddItemModal } from "./AddItemModal";
 import { Dialog } from "./Dialog";
 import { FeedbackDialog } from "./FeedbackDialog";
@@ -57,6 +58,12 @@ type DialogWorkspace = Pick<
   | "handleLogout"
   | "isAddChoiceOpen"
   | "setIsAddChoiceOpen"
+  | "ninoPanel"
+  | "setNinoPanel"
+  | "ninoStatus"
+  | "setNinoStatus"
+  | "openNino"
+  | "applyNinoProposal"
   | "setIsAddModalOpen"
   | "openCreateCategory"
   | "categoryToRename"
@@ -199,6 +206,12 @@ export function WorkspaceDialogs({
     handleLogout,
     isAddChoiceOpen,
     setIsAddChoiceOpen,
+    ninoPanel,
+    setNinoPanel,
+    ninoStatus,
+    setNinoStatus,
+    openNino,
+    applyNinoProposal,
     setIsAddModalOpen,
     openCreateCategory,
     categoryToRename,
@@ -356,7 +369,19 @@ export function WorkspaceDialogs({
         onClose={() => setIsAddChoiceOpen(false)}
         onItem={() => setIsAddModalOpen(true)}
         onCategory={openCreateCategory}
+        onNino={ninoStatus?.available ? () => openNino("box", "add_choice") : undefined}
       />
+      {activeEnxoval && (
+        <NinoAssistant
+          open={ninoPanel}
+          onClose={() => setNinoPanel(null)}
+          enxovalId={activeEnxoval.id}
+          categories={categories}
+          status={ninoStatus}
+          onStatus={setNinoStatus}
+          onApply={applyNinoProposal}
+        />
+      )}
       <Dialog
         title="Editar ambiente"
         isOpen={Boolean(categoryToRename)}

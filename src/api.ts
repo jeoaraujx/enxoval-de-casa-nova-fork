@@ -40,6 +40,7 @@ import {
   type PaidPlanOffer,
 } from "./plans";
 import type { GoogleAuthMode } from "../shared/googleAuth";
+import type { NinoHistoryTurn, NinoMode, NinoReply, NinoStatus } from "../shared/nino";
 
 export type PaidPlanId = PaidPlanOffer["id"];
 
@@ -722,6 +723,22 @@ export const deleteAdminCatalogAlias = (key: string) =>
   request<void>(`/api/admin/catalog/aliases/${encodeURIComponent(key)}`, { method: "DELETE" });
 
 /** Ambiente provável e aviso de compra redundante para um item que ainda está sendo preenchido. */
+/** Estado do Nino para este enxoval: se está ligado e quantos pedidos ainda cabem hoje. */
+export const fetchNinoStatus = (enxovalId: string) =>
+  request<NinoStatus>(`/api/nino/status?enxovalId=${encodeURIComponent(enxovalId)}`);
+
+/** Pedido ao Nino. Volta com a resposta e as propostas; nada é gravado até a pessoa confirmar. */
+export const sendNinoMessage = (input: {
+  enxovalId: string;
+  message: string;
+  mode: NinoMode;
+  history?: NinoHistoryTurn[];
+}) =>
+  request<NinoReply>("/api/nino/message", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+
 export const assessItemDraft = (
   input: { enxovalId: string; name: string; classify: boolean },
   signal?: AbortSignal,
@@ -734,6 +751,23 @@ export const assessItemDraft = (
 
 export function deleteItem(id: string) {
   return request<void>(`/api/items/${id}`, { method: "DELETE" });
+}
+
+/**
+ * Exclusão que ainda esperava o "Desfazer" quando a pessoa fecha ou recarrega a aba: keepalive deixa o pedido
+ * terminar depois que a página some. Sem resposta para tratar, então não passa pelo `request`.
+ */
+export function deleteItemOnLeave(id: string) {
+  try {
+    void fetch(`/api/items/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      keepalive: true,
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+    }).catch(() => {});
+  } catch {
+    /* Melhor esforço ao sair da página. */
+  }
 }
 
 const housewarmingPath = (id: string) => `/api/enxovais/${encodeURIComponent(id)}/housewarming`;

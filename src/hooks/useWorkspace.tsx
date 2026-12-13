@@ -30,7 +30,9 @@ createItem as createItemRequest,
 deleteCategory as deleteCategoryRequest,
 deleteEnxoval as deleteEnxovalRequest,
 deleteItem as deleteItemRequest,
+deleteItemOnLeave,
 fetchBootstrap,
+fetchNinoStatus,
 fetchEnxoval as fetchEnxovalRequest,
 fetchInvitations as fetchInvitationsRequest,
 inviteMember as inviteMemberRequest,
@@ -48,6 +50,8 @@ import { ItemRow } from "../components/ItemRow";
 import { pickNextStep } from "../components/NextStepCard";
 import { type PlanningUpdates } from "../components/PurchasePlan";
 import { type UndoToastMessage } from "../components/UndoToast";
+import type { NinoMode, NinoProposal, NinoStatus } from "../../shared/nino";
+import * as analytics from "../analytics";
 import { normalizeEnvironmentName } from "../data";
 import { readStoredEnxovalId, storeEnxovalId, storeSignedInHint } from "../enxovais";
 import {
@@ -55,6 +59,7 @@ DEFAULT_ITEM_STATUS,
 activeItems,
 discountApplies,
 doneItems,
+ITEM_STATUS_META,
 isDoneStatus,
 isItemStatus,
 isPendingStatus,
@@ -95,6 +100,16 @@ ItemTrackingInput,
 import { measureTextWidth } from "../utils/textWidth";
 import { useItemCompletionOrder } from "./useItemCompletionOrder";
 import { useStableCallback } from "./useStableCallback";
+
+/** Quanto tempo a exclusão de um item espera um "Desfazer" antes de ir ao servidor (o aviso some antes disso). */
+export const DELETE_UNDO_WINDOW_MS = 10_000;
+
+/** Devolve o item à lista na posição em que estava (ou no fim, se a lista encolheu). */
+export function restoreAt<T>(list: T[], item: T, index: number) {
+  const next = [...list];
+  next.splice(Math.min(index, next.length), 0, item);
+  return next;
+}
 
 type ItemSortMode = "manual" | "name" | "updated" | "week";
 
@@ -1490,6 +1505,7 @@ export function useWorkspace() {
     }
 
     if (Object.keys(payload).length === 0) return;
+    if (payload.categoryId) await flushPendingDeletes();
 
     try {
       const savedItem = await updateItemRequest(id, payload);
@@ -1532,7 +1548,7 @@ export function useWorkspace() {
     );
   };
 
-  const addItem = async (
+  const addItemReturningItem = async (
     name: string,
     categoryId?: string,
     categoryName?: string,
@@ -1557,6 +1573,8 @@ export function useWorkspace() {
   ) => {
     if (!activeEnxoval)
       throw new Error("Selecione um enxoval antes de adicionar itens.");
+    // O limite do plano conta o que está no servidor: exclusões à espera do desfazer saem antes do item novo.
+    await flushPendingDeletes();
 
     // Parcelas, responsável, garantia e presente são validados no PATCH; o POST cria só o item base.
     const {
@@ -1634,6 +1652,10 @@ export function useWorkspace() {
     setActiveCategoryId((current) => (current ? result.category.id : ""));
     if (extrasFailed)
       showToast(`${name} entrou na lista, mas parcelas, garantia ou responsável não foram salvos. Abra o item para repetir.`);
+    return result.item;
+  };
+  const addItem = async (...args: Parameters<typeof addItemReturningItem>) => {
+    await addItemReturningItem(...args);
   };
 
   const openDeleteItem = (item: EnxovalItem) => {
@@ -1641,24 +1663,160 @@ export function useWorkspace() {
     setItemToDelete(item);
   };
 
-  const handleDeleteItem = async () => {
-    if (!itemToDelete) return;
-
-    setIsDialogSubmitting(true);
-    setDialogError("");
-
+  // Exclusão com desfazer: o item sai da tela na hora e só é apagado no servidor quando a janela de desfazer acaba
+  // (ou quando a pessoa sai da página). Apagar no servidor leva junto preço, lojas e documentos, sem volta.
+  const pendingDeletesRef = useRef(
+    new Map<string, { item: EnxovalItem; index: number; timer: number }>(),
+  );
+  const commitPendingDelete = useStableCallback(async (id: string) => {
+    const pending = pendingDeletesRef.current.get(id);
+    if (!pending) return;
+    window.clearTimeout(pending.timer);
+    pendingDeletesRef.current.delete(id);
     try {
-      const deletedId = itemToDelete.id;
-      await deleteItemRequest(deletedId);
-      setItems((current) => current.filter((item) => item.id !== deletedId));
-      setItemToDelete(null);
-      showToast(`${itemToDelete.name} saiu da lista.`);
+      await deleteItemRequest(id);
     } catch (err) {
-      setDialogError(
+      // Não saiu no servidor: o item volta para a lista no lugar em que estava.
+      setItems((current) =>
+        current.some((item) => item.id === id)
+          ? current
+          : restoreAt(current, pending.item, pending.index),
+      );
+      setError(
         err instanceof Error ? err.message : "Não foi possível remover o item.",
       );
-    } finally {
-      setIsDialogSubmitting(false);
+    }
+  });
+  const flushPendingDeletes = () =>
+    Promise.all([...pendingDeletesRef.current.keys()].map((id) => commitPendingDelete(id)));
+  useEffect(() => {
+    const pending = pendingDeletesRef.current;
+    // Fechar ou recarregar a aba não pode deixar a exclusão pela metade: o pedido sai com keepalive.
+    const flushOnLeave = () => {
+      for (const id of [...pending.keys()]) {
+        window.clearTimeout(pending.get(id)!.timer);
+        pending.delete(id);
+        deleteItemOnLeave(id);
+      }
+    };
+    window.addEventListener("pagehide", flushOnLeave);
+    return () => {
+      window.removeEventListener("pagehide", flushOnLeave);
+      for (const id of [...pending.keys()]) void commitPendingDelete(id);
+    };
+  }, [commitPendingDelete]);
+  // Trocar de enxoval confirma as exclusões que ainda esperavam o desfazer.
+  useEffect(() => {
+    for (const id of [...pendingDeletesRef.current.keys()]) void commitPendingDelete(id);
+  }, [activeEnxoval?.id, commitPendingDelete]);
+
+  /** Tira o item da lista e oferece desfazer. Devolve false quando o item já não estava na lista. */
+  const removeItemWithUndo = (target: EnxovalItem, text = `${target.name} saiu da lista.`) => {
+    const index = items.findIndex((item) => item.id === target.id);
+    if (index < 0) return false;
+    setItems((current) => current.filter((item) => item.id !== target.id));
+    const timer = window.setTimeout(
+      () => void commitPendingDelete(target.id),
+      DELETE_UNDO_WINDOW_MS,
+    );
+    pendingDeletesRef.current.set(target.id, { item: items[index], index, timer });
+    showToast(text, () => {
+      const pending = pendingDeletesRef.current.get(target.id);
+      if (!pending) throw new Error("O item já foi excluído.");
+      window.clearTimeout(pending.timer);
+      pendingDeletesRef.current.delete(target.id);
+      setItems((current) => restoreAt(current, pending.item, pending.index));
+    });
+    return true;
+  };
+
+  const handleDeleteItem = async () => {
+    if (!itemToDelete) return;
+    setDialogError("");
+    removeItemWithUndo(itemToDelete);
+    setItemToDelete(null);
+  };
+
+  // Nino: a caixa de pedido e o chat. O servidor propõe; aqui a proposta vira gravação, pelas mesmas rotas do
+  // formulário, e sempre com desfazer.
+  const [ninoPanel, setNinoPanel] = useState<{ mode: NinoMode; entry: string } | null>(null);
+  const [ninoStatus, setNinoStatus] = useState<NinoStatus | null>(null);
+  const activeEnxovalId = activeEnxoval?.id;
+  useEffect(() => {
+    setNinoStatus(null);
+    if (!activeEnxovalId) return;
+    let cancelled = false;
+    fetchNinoStatus(activeEnxovalId)
+      .then((status) => { if (!cancelled) setNinoStatus(status); })
+      .catch(() => { if (!cancelled) setNinoStatus({ available: false, remainingToday: null, dailyLimit: null }); });
+    return () => { cancelled = true; };
+  }, [activeEnxovalId]);
+  const openNino = (mode: NinoMode, entry: string) => {
+    setNinoPanel({ mode, entry });
+    analytics.capture("nino_opened", { mode, entry });
+  };
+
+  /**
+   * Grava uma proposta confirmada e oferece desfazer. `categoryId` vem da escolha da pessoa quando o Nino deixou o
+   * ambiente em aberto. Devolve a frase do que foi feito.
+   */
+  const applyNinoProposal = async (proposal: NinoProposal, mode: NinoMode, categoryId?: string) => {
+    const { action } = proposal;
+    const track = (outcome: "confirmed" | "undone" | "failed") =>
+      analytics.capture("nino_action", { tool: proposal.tool, outcome, mode });
+    try {
+      let done: string;
+      let undo: () => Promise<void>;
+      if (action.type === "create") {
+        const created = await addItemReturningItem(
+          action.name,
+          categoryId ?? action.category?.id,
+          categoryId || action.category ? undefined : action.newCategoryName,
+          { priceCents: action.priceCents, quantity: action.quantity, discountCents: 0, link: "", description: "", status: action.status },
+        );
+        const where = categories.find((category) => category.id === created.categoryId)?.name ?? action.newCategoryName;
+        done = where ? `${created.name} entrou em ${where}.` : `${created.name} entrou na lista.`;
+        undo = async () => {
+          await deleteItemRequest(created.id);
+          setItems((current) => current.filter((item) => item.id !== created.id));
+        };
+      } else {
+        const previous = items.find((item) => item.id === action.itemId);
+        if (!previous) throw new Error(`${action.itemName} não está mais na lista.`);
+        if (action.type === "update") {
+          await updateItem(previous.id, action.changes);
+          const back: Partial<EnxovalItem> = {};
+          if (action.changes.name !== undefined) back.name = previous.name;
+          if ("priceCents" in action.changes) back.priceCents = previous.priceCents;
+          if (action.changes.quantity !== undefined) back.quantity = previous.quantity;
+          done = `${action.changes.name ?? previous.name} foi atualizado.`;
+          undo = () => updateItem(previous.id, back);
+        } else if (action.type === "move") {
+          await updateItem(previous.id, { categoryId: action.to.id });
+          done = `${previous.name} foi para ${action.to.name}.`;
+          undo = () => updateItem(previous.id, { categoryId: previous.categoryId });
+        } else {
+          const changes: Partial<EnxovalItem> = { status: action.status };
+          if (action.priceCents !== undefined) changes.priceCents = action.priceCents;
+          await updateItem(previous.id, changes);
+          const back: Partial<EnxovalItem> = { status: previous.status };
+          if (action.priceCents !== undefined) back.priceCents = previous.priceCents;
+          done = `${previous.name} ficou como ${ITEM_STATUS_META[action.status].label.toLowerCase()}.`;
+          undo = () => updateItem(previous.id, back);
+        }
+      }
+      track("confirmed");
+      // O mesmo desfazer serve ao cartão do Nino e ao aviso no rodapé; só a primeira vez vale.
+      let undone: Promise<void> | null = null;
+      const undoOnce = () => {
+        undone ??= undo().then(() => track("undone"), (err) => { undone = null; throw err; });
+        return undone;
+      };
+      showToast(done, undoOnce);
+      return { text: done, undo: undoOnce };
+    } catch (err) {
+      track("failed");
+      throw err;
     }
   };
 
@@ -2597,6 +2755,12 @@ export function useWorkspace() {
     renderItem,
     weekGroups,
     setIsAddChoiceOpen,
+    ninoPanel,
+    setNinoPanel,
+    ninoStatus,
+    setNinoStatus,
+    openNino,
+    applyNinoProposal,
     toast,
     setToast,
     isFeedbackOpen,

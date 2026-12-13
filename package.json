@@ -55,7 +55,7 @@
     "test:environment-name-db": "node --import tsx tests/environment-name-db.mjs",
     "test:price-tracking-db": "node --import tsx tests/price-tracking-db.mjs",
     "test:room-suggestions": "node --import tsx --test tests/room-suggestions.mjs",
-    "test:jev":"node --import tsx --test tests/jev.mjs",
+    "test:jev": "node --import tsx --test tests/jev.mjs",
     "check:jev": "node scripts/check-jev.mjs",
     "test:jev-check": "node tests/check-jev.mjs",
     "test:ai-db": "node --import tsx tests/ai-db.mjs",
@@ -75,10 +75,15 @@
     "test:error-tracking": "node --import tsx --test tests/error-tracking.mjs",
     "test:fiscal-provider": "node --import tsx --test tests/fiscal-provider.mjs",
     "design:refs": "node scripts/fetch-design-refs.mjs",
-    "test:design-refs": "node --test tests/design-refs.mjs"
+    "test:design-refs": "node --test tests/design-refs.mjs",
+    "test:nino": "node --import tsx --test tests/nino.mjs",
+    "test:nino-db": "node --import tsx tests/nino-db.mjs",
+    "test:nino-ui": "node tests/nino-ui.mjs",
+    "eval:nino": "node --import tsx scripts/nino-evals.ts"
   },
   "dependencies": {
     "@animate-ui/react": "^2.0.0",
+    "@anthropic-ai/sdk": "^1.20.0",
     "@google/genai": "^2.4.0",
     "@opentelemetry/exporter-logs-otlp-http": "^0.223.0",
     "@opentelemetry/resources": "^2.12.0",

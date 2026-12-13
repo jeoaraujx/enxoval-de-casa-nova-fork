@@ -26,11 +26,21 @@ export function isAccountPlan(value: unknown): value is AccountPlan {
   return typeof value === 'string' && (ACCOUNT_PLANS as readonly string[]).includes(value);
 }
 
+/**
+ * Pedidos ao Nino por pessoa e por dia (fuso de São Paulo). Vale o plano de quem é dono do enxoval. Os planos pagos
+ * têm um teto alto só para conter abuso; o gratuito tem o bastante para a pessoa sentir o valor e conhecer os planos.
+ */
+export const NINO_DAILY_REQUESTS = { free: 10, paid: 200 } as const;
+
+export function ninoDailyLimit(plan: AccountPlan) {
+  return plan === 'free' ? NINO_DAILY_REQUESTS.free : NINO_DAILY_REQUESTS.paid;
+}
+
 export function planLimits(plan: AccountPlan): PlanLimits {
   return plan === 'free' ? FREE_PLAN_LIMITS : UNLIMITED;
 }
 
-export const LIMIT_CODES = ['LIMIT_REACHED_ENXOVAIS', 'LIMIT_REACHED_ENVIRONMENTS', 'LIMIT_REACHED_ITEMS'] as const;
+export const LIMIT_CODES = ['LIMIT_REACHED_ENXOVAIS', 'LIMIT_REACHED_ENVIRONMENTS', 'LIMIT_REACHED_ITEMS', 'LIMIT_REACHED_NINO'] as const;
 export type LimitCode = (typeof LIMIT_CODES)[number];
 
 export function isLimitCode(value: unknown): value is LimitCode {

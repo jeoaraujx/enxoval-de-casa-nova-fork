@@ -6180,3 +6180,308 @@ button.price-badge:hover {
 .nino-tip-close:hover {
   background: color-mix(in oklab, var(--cm-sand) 30%, var(--cm-bg));
 }
+
+/* Nino: caixa de pedido e conversa (NinoAssistant). Uma ação principal por vez, bordas finas e o campo de pedido no
+   fim da folha, dentro dela: nada flutua sobre a lista. Larguras de 320 px em diante sem rolagem lateral. */
+.casamia-dialog .add-choice > button.add-choice-nino {
+  border-color: color-mix(in oklab, var(--cm-primary) 32%, #fff);
+  background: color-mix(in oklab, var(--cm-primary) 5%, var(--cm-bg));
+}
+.add-choice-nino .add-choice-text small {
+  overflow-wrap: anywhere;
+}
+.casamia-dialog.nino-assistant-dialog > .nino-assistant {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding-top: 4px;
+}
+.nino-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: color-mix(in oklab, var(--cm-sand) 22%, #fff);
+  border-radius: 999px;
+}
+.nino-modes button {
+  min-height: 40px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: color-mix(in oklab, var(--cm-bg) 30%, var(--cm-text));
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.nino-modes button.active {
+  color: var(--cm-text);
+  background: #fff;
+  box-shadow: 0 1px 3px #2f2a261f;
+}
+.nino-modes button:focus-visible,
+.nino-suggestions button:focus-visible,
+.nino-card-rooms button:focus-visible,
+.nino-quota button:focus-visible {
+  outline: 2px solid var(--cm-primary-dark);
+  outline-offset: 2px;
+}
+.nino-thread {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  max-height: min(52dvh, 440px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.nino-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  text-align: center;
+}
+.nino-empty p {
+  max-width: 34ch;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: color-mix(in oklab, var(--cm-bg) 22%, var(--cm-text));
+}
+.nino-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+.nino-suggestions button {
+  max-width: 100%;
+  min-height: 40px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+  color: var(--cm-text);
+  background: #fff;
+  border: 1px solid color-mix(in oklab, var(--cm-sand) 60%, #fff);
+  border-radius: 999px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.nino-suggestions button:hover:not(:disabled) {
+  border-color: var(--cm-primary-dark);
+}
+.nino-turn {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.nino-bubble {
+  max-width: 88%;
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.nino-turn-user .nino-bubble {
+  justify-self: end;
+  color: #fff;
+  background: var(--cm-action);
+  border-bottom-right-radius: 6px;
+}
+.nino-turn-assistant .nino-bubble {
+  justify-self: start;
+  color: var(--cm-text);
+  background: color-mix(in oklab, var(--cm-sand) 22%, #fff);
+  border-bottom-left-radius: 6px;
+}
+.nino-typing {
+  margin: 0;
+  font-size: 13px;
+  color: color-mix(in oklab, var(--cm-bg) 35%, var(--cm-text));
+}
+.nino-card {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid color-mix(in oklab, var(--cm-sand) 55%, #fff);
+  border-radius: 12px;
+}
+.nino-card p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.nino-card-summary {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.nino-card-details {
+  font-size: 13px;
+  color: color-mix(in oklab, var(--cm-bg) 25%, var(--cm-text));
+}
+.nino-card-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--cm-primary-dark);
+}
+.nino-card-warning svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.nino-card-rooms {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.nino-card-rooms legend {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.nino-card-rooms > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.nino-card-rooms button {
+  max-width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--cm-text);
+  background: color-mix(in oklab, var(--cm-bg) 60%, #fff);
+  border: 1px solid color-mix(in oklab, var(--cm-sand) 60%, #fff);
+  border-radius: 8px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.nino-card-rooms button.active {
+  color: #fff;
+  background: var(--cm-success);
+  border-color: var(--cm-success);
+}
+.nino-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.nino-card-actions .button {
+  flex: 1 1 120px;
+}
+.nino-card.is-done {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  background: color-mix(in oklab, var(--cm-success) 7%, #fff);
+  border-color: color-mix(in oklab, var(--cm-success) 30%, #fff);
+}
+.nino-card.is-done p {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 14px;
+  color: color-mix(in oklab, var(--cm-success) 80%, #000);
+}
+.nino-card.is-done p svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.nino-card-note {
+  margin: 0;
+  font-size: 13px;
+  color: color-mix(in oklab, var(--cm-bg) 30%, var(--cm-text));
+}
+.nino-confirm-all {
+  width: 100%;
+}
+.nino-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--cm-primary-dark);
+  overflow-wrap: anywhere;
+}
+.nino-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid color-mix(in oklab, var(--cm-sand) 60%, #fff);
+  border-radius: 14px;
+}
+.nino-composer:focus-within {
+  border-color: var(--cm-primary-dark);
+}
+.nino-composer textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 120px;
+  padding: 11px 8px;
+  font: inherit;
+  /* 16 px: o iOS não dá zoom ao focar o campo. */
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--cm-text);
+  background: transparent;
+  border: 0;
+  outline: none;
+  resize: none;
+  field-sizing: content;
+}
+.nino-composer .nino-send {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 10px;
+}
+.nino-quota {
+  margin: 0;
+  font-size: 12px;
+  text-align: center;
+  color: color-mix(in oklab, var(--cm-bg) 35%, var(--cm-text));
+}
+.nino-quota.is-low {
+  color: var(--cm-primary-dark);
+}
+.nino-quota button {
+  min-height: 32px;
+  padding: 0 4px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--cm-primary-dark);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+@media (max-width: 359px) {
+  .nino-bubble {
+    max-width: 94%;
+  }
+  .nino-card {
+    padding: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nino-thread {
+    scroll-behavior: auto;
+  }
+}

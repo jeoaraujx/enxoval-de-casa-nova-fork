@@ -14,6 +14,7 @@
 4. **Idiomas e preço por região:** app só em português e reais (Fase 8).
 5. **Segurança e banimento (restante):** auditoria das ações da equipe, linha do tempo de segurança, contas relacionadas, Turnstile/Cloudflare e lista de e-mails descartáveis (Fase 9).
 6. **Validação em celulares físicos:** executar o roteiro do modo loja offline e da Wake Lock em Android e iPhone reais. O fluxo já foi testado em Chromium e WebKit com perfis móveis; isso não substitui aparelhos físicos (ver [`lista-meu-enxoval-fase11.md`](./lista-meu-enxoval-fase11.md)).
+7. **Nino com Claude Haiku 5.5 (restante):** rodar `npm run test:nino-ui` e as evals com chave real (`npm run eval:nino`) antes de promover; ligar `ANTHROPIC_API_KEY` por ambiente; montar no PostHog o painel de custo por pessoa, taxa de desfazer e sucesso (eventos `nino_request`, `nino_message`, `nino_action`); decidir, com a política de privacidade, se e como guardar conversas para melhorar o Nino (exige consentimento separado). Ver [`nino-haiku-jev-2026-12-13.md`](./nino-haiku-jev-2026-12-13.md).
 
 ---
 

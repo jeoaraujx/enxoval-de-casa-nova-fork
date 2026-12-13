@@ -1,0 +1,26 @@
+{
+  "descricao": "Lista de exemplo usada por todos os casos do eval do Nino. Plano pago (sem limites), para o eval medir só o entendimento do pedido.",
+  "perfil": { "housing": "apartamento", "moment": "casal", "people": 2, "uf": "SP", "city": null, "spendingTier": "equilibrado", "weeksToMove": 6 },
+  "ambientes": [
+    { "id": "cozinha", "name": "Cozinha" },
+    { "id": "quarto", "name": "Quarto" },
+    { "id": "banheiro", "name": "Banheiro" },
+    { "id": "sala", "name": "Sala" },
+    { "id": "lavanderia", "name": "Lavanderia" }
+  ],
+  "itens": [
+    { "id": "i-geladeira", "name": "Geladeira", "categoryId": "cozinha", "status": "researching", "priceCents": null, "quantity": 1 },
+    { "id": "i-panelas", "name": "Jogo de panelas", "categoryId": "cozinha", "status": "researching", "priceCents": 45000, "quantity": 1 },
+    { "id": "i-liquidificador", "name": "Liquidificador", "categoryId": "cozinha", "status": "bought", "priceCents": 18000, "quantity": 1 },
+    { "id": "i-microondas", "name": "Micro-ondas", "categoryId": "sala", "status": "researching", "priceCents": null, "quantity": 1 },
+    { "id": "i-cama", "name": "Cama de casal", "categoryId": "quarto", "status": "researching", "priceCents": 180000, "quantity": 1 },
+    { "id": "i-cortina", "name": "Cortina", "categoryId": "quarto", "status": "researching", "priceCents": null, "quantity": 1 },
+    { "id": "i-vent-teto", "name": "Ventilador de teto", "categoryId": "quarto", "status": "researching", "priceCents": 32000, "quantity": 1 },
+    { "id": "i-vent-mesa", "name": "Ventilador de mesa", "categoryId": "sala", "status": "researching", "priceCents": null, "quantity": 1 },
+    { "id": "i-lum-mesa", "name": "Luminária de mesa", "categoryId": "quarto", "status": "researching", "priceCents": null, "quantity": 1 },
+    { "id": "i-lum-chao", "name": "Luminária de chão", "categoryId": "sala", "status": "researching", "priceCents": null, "quantity": 1 },
+    { "id": "i-toalha", "name": "Toalha de banho", "categoryId": "banheiro", "status": "researching", "priceCents": null, "quantity": 1 },
+    { "id": "i-sofa", "name": "Sofá", "categoryId": "sala", "status": "researching", "priceCents": 240000, "quantity": 1 },
+    { "id": "i-maquina", "name": "Máquina de lavar", "categoryId": "lavanderia", "status": "researching", "priceCents": null, "quantity": 1 }
+  ]
+}

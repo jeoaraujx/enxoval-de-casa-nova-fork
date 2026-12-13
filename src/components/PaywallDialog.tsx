@@ -31,6 +31,7 @@ const TITLES: Record<LimitCode, string> = {
   LIMIT_REACHED_ENVIRONMENTS: "Sua casa está crescendo!",
   LIMIT_REACHED_ITEMS: "Este cômodo está cheio de planos!",
   LIMIT_REACHED_ENXOVAIS: "Mais uma casa a caminho?",
+  LIMIT_REACHED_NINO: "O Nino adorou ajudar hoje!",
 };
 
 const UNLOCKS = [
@@ -38,6 +39,7 @@ const UNLOCKS = [
   "Mais de um enxoval",
   "Lista a dois, com quem mora com você",
   "Página do Chá de Casa Nova",
+  "Nino para até 200 pedidos por dia",
 ];
 
 /**

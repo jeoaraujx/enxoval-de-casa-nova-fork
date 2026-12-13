@@ -70,6 +70,8 @@ jobs:
       - run: npm run test:jev
       - run: npm run test:subscription-status
       - run: npm run test:ai-db
+      - run: npm run test:nino
+      - run: npm run test:nino-db
       - run: npm run test:freemium-db
       - run: npm run test:trust-db
       - run: npm run test:catalog

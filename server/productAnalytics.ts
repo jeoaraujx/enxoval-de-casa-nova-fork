@@ -24,7 +24,7 @@ function getClient(env = process.env) {
 export type ServerEvent =
   | 'lifecycle_email_sent' | 'lifecycle_email_delivered' | 'lifecycle_email_clicked' | 'lifecycle_email_bounced'
   | 'lifecycle_email_complained' | 'lifecycle_email_returned' | 'price_alert_email_sent' | 'survey_answered'
-  | 'subscription_payment_succeeded';
+  | 'subscription_payment_succeeded' | 'nino_request';
 
 export function captureServerEvent(userId: string, event: ServerEvent, properties: Record<string, string | number | boolean>) {
   try {

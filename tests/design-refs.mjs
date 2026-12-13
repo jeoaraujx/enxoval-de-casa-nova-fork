@@ -88,7 +88,7 @@ test('selectRandomSlugs respeita exclusões, unicidade e contagem', () => {
   assert.equal(selectRandomSlugs(['a', 'b'], 5, ['a']).length, 1);
 });
 
-test('parseSlugsFromReadme extrai slugs locais válidos e ignora URLs externas', () => {
+test('parseSlugsFromReadme extrai slugs locais e do getdesign.md, e ignora outras URLs externas', () => {
   const sample = `
 - [**Anthropic**](design-md/anthropic/DESIGN.md)
 - [**Linear**](https://github.com/VoltAgent/awesome-design-md/blob/main/design-md/linear.app/DESIGN.md)
@@ -98,7 +98,8 @@ test('parseSlugsFromReadme extrai slugs locais válidos e ignora URLs externas',
 `;
 
   const slugs = parseSlugsFromReadme(sample);
-  assert.deepEqual(slugs, ['anthropic', 'linear.app']);
+  assert.deepEqual(slugs, ['anthropic', 'claude', 'linear.app']);
+  assert.deepEqual(parseSlugsFromReadme('- [x](https://getdesign.md/../design-md) [y](https://evil.example/getdesign.md/a/design-md)'), []);
 });
 
 test('extractMetadataAndSections lê description e faixas de linha ignorando # no frontmatter', () => {
