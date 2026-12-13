@@ -934,3 +934,6 @@ export function startGoogleAuth(options: {
 export function disconnectGoogleAccount() {
   return request<ProfileData>("/api/profile/identities/google", { method: "DELETE" });
 }
+
+/** Para módulos de funcionalidade (ex.: src/fit/api.ts) usarem o mesmo tratamento de erros e de analytics. */
+export { request as apiRequest };

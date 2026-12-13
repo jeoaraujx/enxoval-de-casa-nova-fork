@@ -29,6 +29,9 @@ export const EVENT_PROPERTIES = {
   product_imported: ['has_price'], price_history_viewed: [],
   invitation_sent: [], invitation_accepted: [],
   nino_used: ['feature', 'outcome', 'source'],
+  // Cabe no meu apê: tipo do espaço e do resultado, nunca nomes nem medidas.
+  room_space_saved: ['kind', 'action'], room_measures_opened: ['entry'], item_measured: ['source', 'has_place'],
+  fit_warning_shown: ['verdict', 'kind'], measure_suggestion: ['source', 'outcome'],
   nino_opened: ['mode', 'entry'], nino_message: ['mode', 'outcome', 'proposals'], nino_action: ['tool', 'outcome', 'mode'], items_imported: ['count', 'failed', 'stopped', 'catalog_applied'],
   items_exported: ['format', 'count'], plans_viewed: ['source', 'reason'],
   // Casa toda com cadeado: o que a pessoa tentou num cômodo trancado (sem nomes). Abrir com vaga livre: servidor.

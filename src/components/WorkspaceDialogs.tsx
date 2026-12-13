@@ -75,6 +75,7 @@ type DialogWorkspace = Pick<
   | "dialogError"
   | "isAddModalOpen"
   | "addItem"
+  | "addItemReturningItem"
   | "activeCategory"
   | "isFilterOpen"
   | "setIsFilterOpen"
@@ -223,6 +224,7 @@ export function WorkspaceDialogs({
     dialogError,
     isAddModalOpen,
     addItem,
+    addItemReturningItem,
     activeCategory,
     isFilterOpen,
     setIsFilterOpen,
@@ -443,7 +445,8 @@ export function WorkspaceDialogs({
       <AddItemModal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
-        onAdd={addItem}
+        // Devolve o item criado: as medidas lidas do link são gravadas nele logo depois (Cabe no meu apê).
+        onAdd={addItemReturningItem}
         defaultCategoryId={activeCategory?.id ?? ""}
         categories={categories}
         members={members}

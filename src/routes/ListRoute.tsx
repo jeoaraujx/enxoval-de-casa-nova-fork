@@ -17,6 +17,7 @@ X,
 } from "../components/icons";
 import { ImportItemsButton } from "../components/ImportItemsDialog";
 import { ListInsights,RoomSuggestions } from "../components/ListInsights";
+import { RoomMeasuresCard } from "../components/RoomMeasures";
 import { NextStepCard } from "../components/NextStepCard";
 import { LockedRoomCard } from "../components/LockedRooms";
 import { RoomIcon } from "../components/RoomIcon";
@@ -398,6 +399,9 @@ export default function ListRoute({
                   );
                 }}
               />
+            )}
+            {activeCategory && !isSearching && !isShowingLatestChanges && (
+              <RoomMeasuresCard key={`fit-${activeCategory.id}`} category={activeCategory} items={items} />
             )}
             {actionsAboveSearch && mobileActions}
             {/* A busca fica junto da lista que ela filtra, logo acima do progresso do ambiente. */}

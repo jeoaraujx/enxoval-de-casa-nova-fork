@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/src/components/ui/button";
-import { Ellipsis, Lock, Pencil, Trash2 } from "@/src/components/icons";
+import { Ellipsis, Lock, Pencil, Ruler, Trash2 } from "@/src/components/icons";
+import { openRoomMeasures } from "../fit/store";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -156,7 +157,7 @@ function RoomProgress({ items }: { items: EnxovalItem[] }) {
 }
 
 /**
- * Renomear e excluir ficam num menu "⋯" por ambiente: são ações raras, e a lista serve para navegar.
+ * Renomear, medidas do cômodo e excluir ficam num menu "⋯" por ambiente: são ações raras, e a lista serve para navegar.
  * Na barra lateral do desktop, o botão aparece ao passar o mouse ou com o foco no ambiente.
  */
 function RoomActions({
@@ -192,6 +193,11 @@ function RoomActions({
         <DropdownMenuItem asChild>
           <Button variant="brand" size="brand" type="button" onClick={() => onRename(category)}>
             <Pencil size={16} aria-hidden="true" /> Renomear ambiente
+          </Button>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Button variant="brand" size="brand" type="button" onClick={() => openRoomMeasures(category.id, "room_menu")}>
+            <Ruler size={16} aria-hidden="true" /> Medidas do cômodo
           </Button>
         </DropdownMenuItem>
         {onDelete && (

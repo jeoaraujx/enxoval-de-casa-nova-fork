@@ -10,6 +10,7 @@ import { migrateHousewarming } from './housewarmingSchema.ts';
 import { migrateNino } from './nino/schema.ts';
 import { migrateLockedRooms } from './lockedRooms/schema.ts';
 import { migrateHandover } from './handover/schema.ts';
+import { migrateFit } from './fit/schema.ts';
 import { getPool } from './database.ts';
 import { migrateCatalogPricing } from './catalog/pricingSchema.ts';
 
@@ -708,6 +709,7 @@ export async function migrateDatabase() {
   await migrateNino(pool);
   await migrateLockedRooms(pool);
   await migrateHandover(pool);
+  await migrateFit(pool);
 
   const usersResult = await pool.query<UserRow>(`
     SELECT DISTINCT u.id, u.name

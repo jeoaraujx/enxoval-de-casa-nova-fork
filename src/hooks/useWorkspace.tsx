@@ -2775,6 +2775,7 @@ export function useWorkspace() {
     updatePlanning,
     updateItem,
     addItem,
+    addItemReturningItem,
     enxovalDiscountCents,
     scopeItems,
     activeCategory,
