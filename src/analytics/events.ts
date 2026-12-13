@@ -43,6 +43,8 @@ export const EVENT_PROPERTIES = {
   document_uploaded: ['kind', 'source'], warranty_set: ['months'],
   offer_added: ['offers'], offer_promoted: ['cheapest'], offer_cheapest_found: ['savings_cents'],
   store_mode_opened: ['offline'], store_mode_item_checked: ['offline'], store_mode_offline_sync: ['count'],
+  // Meu condomínio: só o canal do convite, nunca o código, o nome do prédio ou textos.
+  condo_invite_shared: ['channel'], condo_entry_opened: ['source'],
 } as const;
 
 export type AnalyticsEvent = keyof typeof EVENT_PROPERTIES;

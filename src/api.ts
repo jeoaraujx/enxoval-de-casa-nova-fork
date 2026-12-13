@@ -206,6 +206,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return data as T;
 }
 
+/** Para módulos de feature (ex.: src/condo/api.ts) usarem o mesmo tratamento de erro, sessão e limites. */
+export { request as apiRequest };
+
 export function fetchBootstrap(enxovalId?: string) {
   const suffix = enxovalId ? `?enxovalId=${encodeURIComponent(enxovalId)}` : "";
   return request<BootstrapData>(`/api/bootstrap${suffix}`);

@@ -363,6 +363,10 @@ export function WorkspaceDialogs({
           setWorkspaceView("store");
           window.scrollTo({ top: 0 });
         }}
+        onCondo={() => {
+          setWorkspaceView("condo");
+          window.scrollTo({ top: 0 });
+        }}
       />
       <AddChoiceDialog
         isOpen={isAddChoiceOpen}

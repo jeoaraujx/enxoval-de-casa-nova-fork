@@ -791,6 +791,8 @@ export function useWorkspace() {
           ? makeTitle("Planejamento")
           : workspaceView === "housewarming"
             ? makeTitle("Chá de Casa Nova")
+          : workspaceView === "condo"
+            ? makeTitle("Meu condomínio")
           : workspaceView === "store"
             ? makeTitle("Modo loja")
             : routeCategory

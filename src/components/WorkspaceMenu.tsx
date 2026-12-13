@@ -16,6 +16,7 @@ import {
   MessageCircleHeart,
   ChevronRight,
   ShoppingBag,
+  Building2,
 } from "@/src/components/icons";
 import type {
   AuthUser,
@@ -61,6 +62,8 @@ interface WorkspaceMenuProps {
   onProfile: () => void;
   /** Modo loja: só o que falta, com letra grande, para riscar rápido na loja física. */
   onStoreMode?: () => void;
+  /** Meu condomínio: indicações e compras em grupo com os vizinhos (não depende do enxoval). */
+  onCondo?: () => void;
 }
 
 export function WorkspaceMenu(props: WorkspaceMenuProps) {
@@ -197,6 +200,16 @@ export function WorkspaceMenu(props: WorkspaceMenuProps) {
               onClick={() => run(props.onStoreMode!)}
             >
               <ShoppingBag size={17} /> Estou na loja
+            </Button>
+          )}
+          {props.onCondo && (
+            <Button variant="brand" size="brand"
+              type="button"
+              className="workspace-menu-create workspace-menu-store"
+              disabled={props.busy}
+              onClick={() => run(props.onCondo!)}
+            >
+              <Building2 size={17} /> Meu condomínio
             </Button>
           )}
           {hasEnxoval && !isOwner && (

@@ -13,6 +13,7 @@ import {
 } from '../shared/condo.ts';
 import { generateInviteCode } from '../server/condo/code.ts';
 import { parseNickname } from '../server/condo/routes.ts';
+import { condoInviteText, condoInviteUrl, isCondoPath, whatsappShareUrl } from '../src/condo/invite.ts';
 
 test('código de convite: 8 caracteres do alfabeto sem ambíguos, sorteio criptográfico', () => {
   assert.equal(INVITE_CODE_LENGTH, 8);
@@ -82,4 +83,18 @@ test('tipos de serviço: lista fixa', () => {
   assert.ok(isCondoService('box'));
   assert.ok(isCondoService('outro'));
   assert.ok(!isCondoService('encanador'));
+});
+
+test('convite: link do app com o código, texto pronto e WhatsApp', () => {
+  assert.equal(condoInviteUrl('ABCDEF23', 'https://casamia.example'), 'https://casamia.example/app/condominio?codigo=ABCDEF23');
+  const text = condoInviteText('Residencial Flores', 'ABCDEF23', 'https://casamia.example');
+  assert.match(text, /Residencial Flores/);
+  assert.match(text, /ABCD-EF23/);
+  assert.ok(text.endsWith('https://casamia.example/app/condominio?codigo=ABCDEF23'));
+  assert.ok(!text.includes('\u2014'), 'sem travessão');
+  assert.equal(whatsappShareUrl('Oi & tchau'), 'https://wa.me/?text=Oi%20%26%20tchau');
+  assert.ok(isCondoPath('/app/condominio'));
+  assert.ok(isCondoPath('/app/abc/condominio/'));
+  assert.ok(!isCondoPath('/app/condominio/x'));
+  assert.ok(!isCondoPath('/condominio'));
 });

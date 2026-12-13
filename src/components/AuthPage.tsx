@@ -44,6 +44,8 @@ type FieldErrors = { email?: string; password?: string };
 
 /** `/cadastro` abre a tela já em criar conta (é o destino do CTA da landing); qualquer outro caminho abre o login. */
 function initialMode(): AuthMode {
+  // Convite do condomínio (/app/condominio?codigo=): quase sempre é gente nova, então abre em criar conta.
+  if (/\/condominio\/?$/.test(window.location.pathname) && new URLSearchParams(window.location.search).has("codigo")) return "register";
   return window.location.pathname === MODE_PATH.register ? "register" : "login";
 }
 
