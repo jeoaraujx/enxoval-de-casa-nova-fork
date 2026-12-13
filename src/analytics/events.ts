@@ -30,6 +30,8 @@ export const EVENT_PROPERTIES = {
   invitation_sent: [], invitation_accepted: [],
   nino_used: ['feature', 'outcome', 'source'],
   nino_opened: ['mode', 'entry'], nino_message: ['mode', 'outcome', 'proposals'], nino_action: ['tool', 'outcome', 'mode'], items_imported: ['count', 'failed', 'stopped', 'catalog_applied'],
+  paste_list_imported: ['count', 'failed', 'rooms', 'new_rooms', 'from_headings', 'from_catalog', 'chosen', 'skipped_lines', 'blocked_by_plan', 'bought'],
+  paste_list_undone: ['count'],
   items_exported: ['format', 'count'], plans_viewed: ['source', 'reason'],
   plan_selected: ['plan', 'source'],
   checkout_started: ['plan'], checkout_failed: ['plan'], checkout_canceled: [],
