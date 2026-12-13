@@ -75,6 +75,4 @@ Manual: criar conta gratuita pelo funil com 6 ou mais cômodos; ver o cadeado no
 ## O que falta
 
 - Rodar `tests/locked-rooms-ui.mjs` e as specs Playwright existentes no CI ou numa máquina com navegador.
-- Adicionar os scripts `test:locked-rooms-db` e `test:locked-rooms-ui` ao `package.json` e o `test:locked-rooms-db` ao CI.
-- Atualizar `design/inventario/inventario.md` com o cartão de cômodo trancado, a linha de item trancado e o resumo da casa.
 - Registros da casa (`HomeRecords`) e exportações seguem só leitura; qualquer ação de escrita nova sobre itens precisa passar por `assertRoomUnlocked` / `assertItemRoomUnlocked`.

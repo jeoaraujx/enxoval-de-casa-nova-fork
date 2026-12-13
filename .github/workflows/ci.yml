@@ -72,6 +72,19 @@ jobs:
       - run: npm run test:ai-db
       - run: npm run test:nino
       - run: npm run test:nino-db
+      - run: npm run test:locked-rooms-db
+      - run: npm run test:handover
+      - run: npm run test:handover-db
+      - run: npm run test:fit
+      - run: npm run test:room-spaces-db
+      - run: npm run test:condo
+      - run: npm run test:condo-db
+      - run: npm run test:condo-floor-plans
+      - run: npm run test:condo-floor-plans-db
+      - run: npm run test:paste-list
+      - run: npm run test:paste-list-db
+      - run: npm run test:housewarming-quotas
+      - run: npm run test:housewarming-quotas-db
       - run: npm run test:freemium-db
       - run: npm run test:trust-db
       - run: npm run test:catalog

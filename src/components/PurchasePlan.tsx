@@ -51,6 +51,7 @@ import { ITEM_STATUS_META, netPriceCents } from "../itemStatus";
 import { Select, type SelectOption } from "./Select";
 import { InstallmentsPlan } from "./InstallmentsPlan";
 import { HandoverPlan } from "./HandoverPlan";
+import { openRoomMeasures } from "../fit/store";
 
 export interface PlanningUpdates {
   moveDate?: string | null;
@@ -580,7 +581,18 @@ export function PurchasePlanView({
   return (
     <PurchaseTimingProvider items={items} moveDate={enxoval.moveDate} tier={enxoval.spendingTier} monthlyBudgetCents={enxoval.monthlyBudgetCents} placements={plan.byId} onUpdate={onUpdateItem}>
     <div className="pp">
-      <HandoverPlan enxoval={enxoval} items={items} />
+      <HandoverPlan
+        enxoval={enxoval}
+        items={items}
+        onAction={(key) => {
+          if (key !== "measure") return;
+          // Etapa "medir o apê": abre as medidas da sala (ou do primeiro cômodo aberto).
+          const open = categories.filter((category) => !category.locked);
+          const target =
+            open.find((category) => /sala/i.test(category.name)) ?? open[0] ?? categories[0];
+          if (target) openRoomMeasures(target.id, "handover");
+        }}
+      />
       <div className="workspace-welcome">
         <div>
           <h2>Quando comprar cada coisa</h2>

@@ -107,9 +107,12 @@ Na mão: abrir `/app/plano`, informar a previsão, marcar a vistoria como feita 
 - **Não rodou:** `tests/handover-ui.mjs` e qualquer conferência visual (sem navegador do Playwright neste ambiente). O CSS foi escrito para uma coluna, alvos de 44 px, campos de 16 px, `overflow-wrap: anywhere` e nada fixo, mas isso não substitui ver a tela em 320 a 768 px.
 - **Não rodou:** `npm run documents:check`, que lê o banco real (o schema público daqui não tem as tabelas).
 
+## Integração (13/12/2026)
+
+A etapa "Medir o apê" agora abre as medidas da sala (ou do primeiro cômodo aberto) do "Cabe no meu apê", pelo `PurchasePlan`.
+
 ## O que fica para depois
 
 - Lembretes por e-mail das etapas do mês (provável recurso do plano pago), com opção de desligar nas preferências.
-- Ligar `onAction('measure')` à tela "Cabe no meu apê" quando ela entrar.
 - Mostrar a previsão das chaves no Meu Lar e no onboarding ("comprou na planta?").
 - Nas compras do mês, um atalho para ajustar a semana de cada item direto da linha do tempo.
