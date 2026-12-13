@@ -65,13 +65,10 @@ export interface TimelineBudget {
 export interface TimelineMonth {
   month: string;
   isCurrent: boolean;
-  isPast: boolean;
   isKeys: boolean;
   isMove: boolean;
   steps: TimelineStep[];
   openSteps: number;
-  /** Mês que já passou com etapa por fazer: aparece de forma gentil, "ficou para trás". */
-  behind: boolean;
   items: TimelineItem[];
   itemsCents: number;
   estimatedCount: number;
@@ -80,6 +77,8 @@ export interface TimelineMonth {
 
 export type TimelineSegment =
   | { kind: "month"; month: TimelineMonth }
+  /** Etapas por fazer de meses que já passaram, juntas antes do mês atual, de forma gentil. */
+  | { kind: "behind"; steps: TimelineStep[] }
   /** Meses seguidos sem etapa nem compra: viram uma linha só. */
   | { kind: "quiet"; from: string; to: string; count: number };
 
@@ -164,7 +163,7 @@ export function buildHandoverTimeline(
     .reduce((max, month) => (month > max ? month : max), currentMonth);
   if (end > lastAllowed) end = lastAllowed;
 
-  // Meses: os que já passaram só entram com etapa por fazer; do mês atual até o fim, todos.
+  // Meses do atual até o fim. O que ficou por fazer em meses que já passaram vai para um grupo só, antes do mês atual.
   const months = new Map<string, TimelineMonth>();
   const monthEntry = (month: string): TimelineMonth => {
     let entry = months.get(month);
@@ -172,12 +171,11 @@ export function buildHandoverTimeline(
       entry = {
         month,
         isCurrent: month === currentMonth,
-        isPast: month < currentMonth,
-        isKeys: month === anchors.keysMonth,
+        // Sem previsão, o mês da chave é só uma referência (a mudança): não marcamos "Chaves".
+        isKeys: anchors.keysSource === "keys" && month === anchors.keysMonth,
         isMove: month === anchors.moveMonth,
         steps: [],
         openSteps: 0,
-        behind: false,
         items: [],
         itemsCents: 0,
         estimatedCount: 0,
@@ -190,28 +188,20 @@ export function buildHandoverTimeline(
   for (let month = currentMonth; month <= end; month = shiftMonth(month, 1)) monthEntry(month);
 
   let pastDoneCount = 0;
+  const behind: TimelineStep[] = [];
   for (const step of visible) {
     const month = step.month!;
     if (month < currentMonth) {
-      if (step.done) {
-        pastDoneCount += 1;
-        continue;
-      }
-    } else if (month > end) {
+      if (step.done) pastDoneCount += 1;
+      else behind.push(step);
       continue;
     }
+    if (month > end) continue;
     const entry = monthEntry(month);
     entry.steps.push(step);
     if (!step.done) entry.openSteps += 1;
   }
-  // Um mês passado mostra também o que já foi feito nele, para a pessoa ver o que ficou.
-  for (const entry of months.values()) {
-    if (!entry.isPast) continue;
-    const done = visible.filter((step) => step.month === entry.month && step.done);
-    pastDoneCount -= done.length;
-    entry.steps = visible.filter((step) => step.month === entry.month);
-    entry.behind = entry.openSteps > 0;
-  }
+  behind.sort((a, b) => a.month!.localeCompare(b.month!));
 
   // Compras: as semanas sugeridas (ou escolhidas) viram meses. Sem data da mudança, a previsão das chaves serve de base.
   const after = { count: 0, cents: 0 };
@@ -249,7 +239,6 @@ export function buildHandoverTimeline(
       const flow = monthlyFlow([...items], plan, itemsAnchorDate, now);
       const byMonth = new Map(flow.months.map((month) => [month.month, month]));
       for (const entry of months.values()) {
-        if (entry.isPast) continue;
         const flowMonth = byMonth.get(entry.month);
         const committedCents = flowMonth?.committedCents ?? 0;
         const plannedCents = flowMonth?.forecastCents ?? 0;
@@ -259,7 +248,7 @@ export function buildHandoverTimeline(
   }
 
   const ordered = [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
-  const segments: TimelineSegment[] = [];
+  const segments: TimelineSegment[] = behind.length > 0 ? [{ kind: "behind", steps: behind }] : [];
   for (const entry of ordered) {
     entry.items.sort((a, b) => Number(b.carried) - Number(a.carried) || b.cents - a.cents);
     const quiet = !entry.isCurrent && !entry.isKeys && !entry.isMove && entry.steps.length === 0 && entry.items.length === 0;
@@ -282,10 +271,10 @@ export function buildHandoverTimeline(
     monthsToKeys: monthsBetween(currentMonth, anchors.keysMonth),
     segments,
     hidden: steps.filter((step) => step.hidden),
-    pastDoneCount: Math.max(0, pastDoneCount),
+    pastDoneCount,
     after,
     itemsAnchorDate,
-    behindCount: ordered.filter((entry) => entry.behind).reduce((sum, entry) => sum + entry.openSteps, 0),
+    behindCount: behind.length,
   };
 }
 

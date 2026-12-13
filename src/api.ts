@@ -41,6 +41,7 @@ import {
 } from "./plans";
 import type { GoogleAuthMode } from "../shared/googleAuth";
 import type { NinoHistoryTurn, NinoMode, NinoReply, NinoStatus } from "../shared/nino";
+import type { HandoverState, HandoverStepRecord } from "../shared/handover";
 
 export type PaidPlanId = PaidPlanOffer["id"];
 
@@ -738,6 +739,19 @@ export const sendNinoMessage = (input: {
     method: "POST",
     body: JSON.stringify(input),
   });
+
+/** Até a chave: previsão das chaves e etapas da entrega (as etapas do catálogo nascem na primeira leitura com data). */
+const handoverPath = (enxovalId: string) => `/api/enxovais/${encodeURIComponent(enxovalId)}/handover`;
+export const fetchHandover = (enxovalId: string) => request<HandoverState>(handoverPath(enxovalId));
+export const saveHandover = (enxovalId: string, input: { keysExpectedOn?: string | null; offPlan?: boolean | null }) =>
+  request<HandoverState>(handoverPath(enxovalId), { method: "PUT", body: JSON.stringify(input) });
+export const addHandoverStep = (enxovalId: string, input: { title: string; month: string }) =>
+  request<HandoverStepRecord>(`${handoverPath(enxovalId)}/steps`, { method: "POST", body: JSON.stringify(input) });
+export const updateHandoverStep = (
+  enxovalId: string,
+  stepId: string,
+  input: { done?: boolean; hidden?: boolean; month?: string | null; title?: string },
+) => request<HandoverStepRecord>(`${handoverPath(enxovalId)}/steps/${encodeURIComponent(stepId)}`, { method: "PATCH", body: JSON.stringify(input) });
 
 export const assessItemDraft = (
   input: { enxovalId: string; name: string; classify: boolean },

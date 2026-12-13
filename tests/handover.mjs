@@ -119,20 +119,24 @@ test('linha do tempo: do mês atual até a mudança, com o mês atual, a chave e
   assert.ok(timeline.segments.some((segment) => segment.kind === 'quiet' && segment.from === '2027-01' && segment.count === 1));
 });
 
-test('meses que passaram com etapa por fazer aparecem como "ficou para trás"; feitas e escondidas, não', () => {
+test('etapas por fazer de meses que passaram vão para um grupo gentil antes do mês atual; feitas e escondidas, não', () => {
   const steps = catalogRecords().map((step) =>
     step.key === 'cronograma' ? { ...step, doneAt: '2026-10-01T00:00:00Z' } : step.key === 'orcar' ? { ...step, hidden: true } : step);
   // Chave em mar/2027: cronograma (set/2026, feito), medir (nov/2026, por fazer), orçar (dez, escondida).
   const timeline = buildHandoverTimeline({ keysExpectedOn: '2027-03-05', moveDate: null, steps }, [], { tier: 'equilibrado', now: NOW });
+  assert.equal(timeline.segments[0].kind, 'behind');
+  assert.deepEqual(timeline.segments[0].steps.map((step) => [step.key, step.month]), [['medir', '2026-11']]);
   const months = monthSegments(timeline);
-  assert.equal(months[0].month, '2026-11');
-  assert.equal(months[0].behind, true);
-  assert.equal(months[0].steps[0].key, 'medir');
-  assert.ok(!months.some((month) => month.month === '2026-09'), 'mês passado sem nada por fazer não aparece');
+  assert.equal(months[0].month, '2026-12', 'os meses começam no mês atual');
+  assert.equal(months[0].isCurrent, true);
   assert.equal(timeline.pastDoneCount, 1);
   assert.equal(timeline.behindCount, 1);
   assert.deepEqual(timeline.hidden.map((step) => step.key), ['orcar']);
   assert.ok(!months.some((month) => month.steps.some((step) => step.key === 'orcar')));
+  // Sem previsão, o mês da mudança não ganha a marca "Chaves".
+  const byMove = buildHandoverTimeline({ keysExpectedOn: null, moveDate: '2027-02-10', steps: catalogRecords() }, [], { tier: 'equilibrado', now: NOW });
+  assert.ok(!monthSegments(byMove).some((month) => month.isKeys));
+  assert.ok(monthSegments(byMove).some((month) => month.isMove && month.month === '2027-02'));
 });
 
 test('compras do mês: itens pela semana sugerida, total com estimativa e atrasadas no mês atual', () => {
