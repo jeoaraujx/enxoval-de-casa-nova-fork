@@ -17,6 +17,7 @@ import { recordReturn } from './lifecycle/tracking.ts';
 import { registerFeedbackRoutes } from './feedback.ts';
 import { registerAiRoutes } from './ai.ts';
 import { registerNinoRoutes } from './nino/routes.ts';
+import { registerPasteListRoutes } from './pasteList/routes.ts';
 import { urgencyKey } from './services/jev.ts';
 import { findItemInTitle, linkItemsToCatalog, queueResolution } from './catalog/store.ts';
 import { registerCatalogRoutes } from './catalog/routes.ts';
@@ -1473,6 +1474,7 @@ export function registerApiRoutes(app: Express, options?: { googleEndpoints?: Go
   registerItemOfferRoutes(router, { requireUser: requireCurrentUser, requireEnxovalMember, fetchItemRow });
   registerItemDocumentRoutes(router, { requireUser: requireCurrentUser, requireEnxovalMember, fetchItemRow });
   registerHousewarmingRoutes(router, { requireUser: requireCurrentUser, requireEnxovalMember });
+  registerPasteListRoutes(router, { requireUser: requireCurrentUser, requireEnxovalMember });
 
   // Foto de quem participa do enxoval (para o avatar do responsável pelo item). Só para quem está no mesmo enxoval.
   router.get('/enxovais/:id/members/:userId/avatar', asyncHandler(async (req, res) => {
