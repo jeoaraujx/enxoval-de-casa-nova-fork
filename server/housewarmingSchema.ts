@@ -44,7 +44,7 @@ export async function migrateHousewarming(pool: Pool) {
       read_at timestamptz,
       cancelled_at timestamptz
     );
-    CREATE UNIQUE INDEX IF NOT EXISTS housewarming_one_reservation_idx ON housewarming_reservations(item_id) WHERE cancelled_at IS NULL;
+    -- A reserva única do item inteiro fica em housewarmingQuotasSchema.ts (housewarming_one_full_reservation_idx), que libera várias reservas de cotas.
     CREATE INDEX IF NOT EXISTS housewarming_reservations_inbox_idx ON housewarming_reservations(list_id, created_at DESC);
     ALTER TABLE items ADD COLUMN IF NOT EXISTS gift_reservation_id uuid REFERENCES housewarming_reservations(id) ON DELETE SET NULL;
     CREATE TABLE IF NOT EXISTS housewarming_messages (

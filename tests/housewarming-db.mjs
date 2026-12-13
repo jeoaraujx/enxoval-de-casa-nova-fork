@@ -83,7 +83,7 @@ try {
   assert.equal(pub.headers.get('cache-control'), 'no-store');
   assert.equal(pub.headers.get('x-robots-tag'), 'noindex, nofollow');
   assert.deepEqual(new Set(pub.data.items.map(row => row.id)), new Set([chosen, second]));
-  assert.deepEqual(Object.keys(pub.data).sort(), ['eventDate','items','message','pix','slug','title']);
+  assert.deepEqual(Object.keys(pub.data).sort(), ['eventDate','items','message','pix','publicCode','slug','title']);
   assert.deepEqual(Object.keys(pub.data.items[0]).sort(), ['availability','category','id','name']);
   assert.equal(JSON.stringify(pub.data).includes('segredo'), false);
   assert.equal(JSON.stringify(pub.data).includes(hidden), false);
@@ -137,7 +137,8 @@ try {
   console.log('PASS: concurrent reservation, committed PostgreSQL-to-SSE update, idempotent retries, private recados, notifications, receipt and cancellation.');
 
   const anotherPath = `/enxovais/${foreign.id}/housewarming`;
-  assert.equal((await stranger.call(anotherPath, 'PUT', { ...settings, itemIds: [otherItem] })).status, 409);
+  // O nome do link pode repetir entre Chás: o código público (public_code) é que torna o endereço único.
+  assert.equal((await stranger.call(anotherPath, 'PUT', { ...settings, itemIds: [otherItem] })).status, 200);
   const foreignSettings = { ...settings, slug: 'outro-cha', itemIds: [otherItem], isPublic: true };
   assert.equal((await stranger.call(anotherPath, 'PUT', foreignSettings)).status, 200);
   assert.equal((await stranger.call(`${anotherPath}/read`, 'POST', { ids: [message.requestId] })).status, 204);

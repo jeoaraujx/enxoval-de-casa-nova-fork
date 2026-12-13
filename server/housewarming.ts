@@ -7,6 +7,7 @@ import { parseHousewarmingPix, housewarmingPixPayload } from './housewarmingPix.
 import type { AuthUser } from '../src/types.ts';
 import type { HousewarmingEntry, HousewarmingSettings } from '../src/housewarming.ts';
 import { streamHousewarming } from './housewarmingEvents.ts';
+import { quotaSummaries, registerHousewarmingQuotaRoutes, registerPublicHousewarmingQuotaRoutes } from './housewarmingQuotas.ts';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function uuid(value: unknown): string {
@@ -82,21 +83,22 @@ async function publicList(db: Queryable, key: string, lock = false) {
 const inboxSql = `
   SELECT r.id, 'reservation'::text AS kind, r.guest_name AS name, r.guest_email AS email, r.message,
     r.item_id AS "itemId", i.name AS "itemName", i.status AS "itemStatus", r.cancelled_at AS "cancelledAt",
-    r.created_at AS "createdAt", r.read_at AS "readAt"
+    r.created_at AS "createdAt", r.read_at AS "readAt", r.quotas::int AS quotas, r.amount_cents AS "amountCents"
   FROM housewarming_reservations r JOIN items i ON i.id = r.item_id WHERE r.list_id = $1
   UNION ALL
   SELECT m.id, 'message'::text, m.guest_name, NULL, m.message, NULL::uuid, NULL, NULL, NULL::timestamptz,
-    m.created_at, m.read_at FROM housewarming_messages m WHERE m.list_id = $1`;
+    m.created_at, m.read_at, NULL::int, NULL::int FROM housewarming_messages m WHERE m.list_id = $1`;
 
 async function management(db: Queryable, enxovalId: string) {
   const row = (await db.query<ListRow>(`SELECT ${columns} FROM housewarming_lists l WHERE l.enxoval_id = $1`, [enxovalId])).rows[0];
-  if (!row) return { list: null, itemIds: [], inbox: [], unreadCount: 0 };
+  if (!row) return { list: null, itemIds: [], inbox: [], unreadCount: 0, quotas: [] };
   const selected = await db.query<{ item_id: string }>('SELECT item_id FROM housewarming_items WHERE list_id = $1 ORDER BY item_id', [row.id]);
   const inbox = await db.query<HousewarmingEntry>(`SELECT * FROM (${inboxSql}) entries
     ORDER BY ("readAt" IS NULL AND "cancelledAt" IS NULL) DESC, "createdAt" DESC, id DESC LIMIT 100`, [row.id]);
   const unread = await db.query<{ total: number }>(`SELECT count(*)::int AS total FROM (${inboxSql}) entries WHERE "readAt" IS NULL AND "cancelledAt" IS NULL`, [row.id]);
   return { list: { id: row.id, slug: row.slug, publicCode: row.public_code, title: row.title, message: row.message, eventDate: row.event_date,
-    isPublic: row.is_public, pix: pixOf(row) }, itemIds: selected.rows.map(item => item.item_id), inbox: inbox.rows, unreadCount: unread.rows[0].total };
+    isPublic: row.is_public, pix: pixOf(row) }, itemIds: selected.rows.map(item => item.item_id), inbox: inbox.rows, unreadCount: unread.rows[0].total,
+    quotas: await quotaSummaries(db, row.id) };
 }
 
 function guestInput(body: Record<string, unknown>, reservation: boolean) {
@@ -129,17 +131,29 @@ export function registerPublicHousewarmingRoutes(router: Router) {
     const result = await withTransaction(async db => {
       await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
       const row = await publicList(db, req.params.slug);
-      const items = await db.query<{ id: string; name: string; category: string; availability: string }>(`
+      const items = await db.query<{ id: string; name: string; category: string; availability: string;
+        quota_count: number | null; quota_value_cents: number | null; quota_total_cents: number | null; quota_taken: number }>(`
         SELECT i.id, i.name, c.name AS category,
           CASE WHEN i.status <> 'researching' THEN 'gifted'
+            WHEN s.item_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM housewarming_reservations r WHERE r.item_id = i.id AND r.cancelled_at IS NULL AND r.quotas IS NULL)
+              THEN CASE WHEN q.taken >= s.quota_count THEN 'reserved' ELSE 'available' END
             WHEN EXISTS (SELECT 1 FROM housewarming_reservations r WHERE r.item_id = i.id AND r.cancelled_at IS NULL) THEN 'reserved'
-            ELSE 'available' END AS availability
+            ELSE 'available' END AS availability,
+          s.quota_count, s.quota_value_cents, s.total_cents AS quota_total_cents, q.taken AS quota_taken
         FROM housewarming_items h JOIN items i ON i.id = h.item_id JOIN categories c ON c.id = i.category_id
+        LEFT JOIN housewarming_quota_splits s ON s.item_id = i.id AND s.list_id = h.list_id
+        CROSS JOIN LATERAL (SELECT COALESCE(SUM(r.quotas), 0)::int AS taken FROM housewarming_reservations r
+          WHERE r.item_id = i.id AND r.cancelled_at IS NULL AND r.quotas IS NOT NULL) q
         WHERE h.list_id = $1 AND i.enxoval_id = $2 ORDER BY c.sort_order, i.sort_order, i.created_at
       `, [row.id, row.enxoval_id]);
       const pix = pixOf(row);
       return { slug: row.slug, publicCode: row.public_code, title: row.title, message: row.message, eventDate: row.event_date,
-        pix: pix ? { key: pix.key, receiverName: pix.receiverName, payload: housewarmingPixPayload(pix) } : null, items: items.rows };
+        pix: pix ? { key: pix.key, receiverName: pix.receiverName, payload: housewarmingPixPayload(pix) } : null,
+        // Cotas só aparecem no item dividido (e com Pix, que é por onde elas são pagas).
+        items: items.rows.map(({ quota_count, quota_value_cents, quota_total_cents, quota_taken, ...item }) => quota_count === null || !pix ? item : {
+          ...item, quota: { count: Number(quota_count), valueCents: Number(quota_value_cents),
+            lastValueCents: Number(quota_total_cents) - Number(quota_value_cents) * (Number(quota_count) - 1),
+            remaining: Math.max(0, Number(quota_count) - Number(quota_taken)) } }) };
     });
     res.set('X-Robots-Tag', 'noindex, nofollow').json(result);
   }));
@@ -161,6 +175,8 @@ export function registerPublicHousewarmingRoutes(router: Router) {
         WHERE i.id = $1 AND h.list_id = $2 AND i.enxoval_id = $3 FOR UPDATE OF i
       `, [itemId, list.id, list.enxoval_id])).rows[0];
       if (!item) throw new HttpError(400, 'Este item não está nesta lista.');
+      const split = await db.query('SELECT 1 FROM housewarming_quota_splits WHERE item_id = $1 AND list_id = $2', [itemId, list.id]);
+      if (split.rowCount) throw new HttpError(409, 'Este presente foi dividido em cotas. Atualize a página para escolher quantas cotas quer dar.');
       const reserved = await db.query('SELECT 1 FROM housewarming_reservations WHERE item_id = $1 AND cancelled_at IS NULL', [itemId]);
       if (item.status !== 'researching' || reserved.rowCount) throw new HttpError(409, 'Este item já foi escolhido. Que tal outro presente?');
       await db.query(`INSERT INTO housewarming_reservations (id, list_id, item_id, guest_name, guest_email, message)
@@ -187,6 +203,8 @@ export function registerPublicHousewarmingRoutes(router: Router) {
     }).catch(publicConflict);
     res.status(replay ? 200 : 201).json({ id: input.requestId });
   }));
+
+  registerPublicHousewarmingQuotaRoutes(router, { uuid, publicList, pixOf, guestInput, publicConflict });
 }
 
 interface Deps {
@@ -240,6 +258,9 @@ export function registerHousewarmingRoutes(router: Router, deps: Deps) {
         `, [randomUUID(), id, user.id, input.slug, randomBytes(4).toString('hex'), input.title, input.message, input.eventDate, input.isPublic,
           input.pix?.key ?? null, input.pix?.keyType ?? null, input.pix?.receiverName ?? null, input.pix?.city ?? null]);
         const listId = saved.rows[0].id;
+        // Cotas são pagas pelo Pix: sem ele, os presentes divididos ficariam sem como receber.
+        if (!input.pix && (await db.query('SELECT 1 FROM housewarming_quota_splits WHERE list_id = $1 AND item_id = ANY($2::uuid[]) LIMIT 1', [listId, input.itemIds])).rowCount)
+          throw new HttpError(409, 'Há presentes divididos em cotas, que são pagas pelo Pix. Desfaça as cotas antes de tirar o Pix.');
         await db.query('DELETE FROM housewarming_items WHERE list_id = $1', [listId]);
         await db.query('INSERT INTO housewarming_items (list_id, item_id) SELECT $1, unnest($2::uuid[])', [listId, input.itemIds]);
         return management(db, id);
@@ -250,6 +271,7 @@ export function registerHousewarmingRoutes(router: Router, deps: Deps) {
       throw error;
     }
   }));
+  registerHousewarmingQuotaRoutes(router, { uuid, authorize, management });
   router.get('/enxovais/:id/housewarming/notifications', asyncHandler(async (req, res) => {
     const { id, plan } = await authorize(req, getPool());
     if (plan === 'free') {

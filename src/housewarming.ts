@@ -1,4 +1,5 @@
 /** Shared API types. Public responses are deliberately smaller than the workspace. */
+import type { HousewarmingQuotaSummary, PublicQuota } from './housewarmingQuotas';
 export type PixKeyType = 'cpf' | 'cnpj' | 'email' | 'phone' | 'random';
 
 const LOWER_WORDS = new Set(['da', 'das', 'de', 'do', 'dos', 'e']);
@@ -63,12 +64,17 @@ export interface HousewarmingEntry {
   cancelledAt: string | null;
   createdAt: string;
   readAt: string | null;
+  /** Reserva de cotas (Chá com cotas): quantas cotas e o valor combinado. Nulos na reserva do item inteiro. */
+  quotas?: number | null;
+  amountCents?: number | null;
 }
 export interface HousewarmingManagement {
   list: (Omit<HousewarmingSettings, 'itemIds'> & { id: string; publicCode?: string }) | null;
   itemIds: string[];
   inbox: HousewarmingEntry[];
   unreadCount: number;
+  /** Presentes divididos em cotas, com quem já reservou. */
+  quotas?: HousewarmingQuotaSummary[];
 }
 export interface PublicHousewarming {
   slug: string;
@@ -77,5 +83,5 @@ export interface PublicHousewarming {
   message: string;
   eventDate: string | null;
   pix: { key: string; receiverName: string; payload: string } | null;
-  items: { id: string; name: string; category: string; availability: 'available' | 'reserved' | 'gifted' }[];
+  items: { id: string; name: string; category: string; availability: 'available' | 'reserved' | 'gifted'; quota?: PublicQuota }[];
 }

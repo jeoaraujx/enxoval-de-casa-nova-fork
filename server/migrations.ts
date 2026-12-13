@@ -7,6 +7,7 @@ import { migrateGrowth } from './growthSchema.ts';
 import { migrateFiscal } from './fiscal/schema.ts';
 import { migrateEnxovalValue } from './enxovalValueSchema.ts';
 import { migrateHousewarming } from './housewarmingSchema.ts';
+import { migrateHousewarmingQuotas } from './housewarmingQuotasSchema.ts';
 import { migrateNino } from './nino/schema.ts';
 import { getPool } from './database.ts';
 import { migrateCatalogPricing } from './catalog/pricingSchema.ts';
@@ -703,6 +704,7 @@ export async function migrateDatabase() {
   await migrateFiscal(pool);
   await migrateEnxovalValue(pool);
   await migrateHousewarming(pool);
+  await migrateHousewarmingQuotas(pool);
   await migrateNino(pool);
 
   const usersResult = await pool.query<UserRow>(`
