@@ -25,6 +25,7 @@ import {
 } from '../../shared/nino.ts';
 import { getNinoModel, isNinoConfigured, NINO_MODEL_ID, runNinoTurn, type NinoUsage } from './agent.ts';
 import type { NinoAssessor, NinoSnapshot } from './tools.ts';
+import { computeRoomSlots } from '../../shared/lockedRooms.ts';
 
 export interface NinoDependencies {
   requireUser: (req: Request) => Promise<AuthUser>;
@@ -193,7 +194,9 @@ export function registerNinoRoutes(router: Router, deps: NinoDependencies) {
         priceCents: item.priceCents,
         quantity: item.quantity
       })),
-      limits: { environments: limits.environments, itemsPerEnvironment: limits.itemsPerEnvironment }
+      limits: { environments: limits.environments, itemsPerEnvironment: limits.itemsPerEnvironment },
+      lockedCategoryIds: categories.filter(category => category.locked).map(category => category.id),
+      freeRoomSlots: limits.environments === null ? null : computeRoomSlots(categories, limits.environments).free
     };
 
     const started = Date.now();

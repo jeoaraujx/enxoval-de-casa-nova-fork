@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
+  describeSnapshot,
   findItem,
   NINO_TOOLS,
   runNinoTool,
@@ -86,7 +87,31 @@ test('criar_item respeita os limites do plano gratuito com aviso, e ambiente des
   assert.match(unknown.content, /Não há ambiente "Varanda"/);
   const created = await runNinoTool('criar_item', { nome: 'Rede', ambiente: 'Varanda', criar_ambiente: true }, full, noAssess);
   assert.equal(created.proposal.action.newCategoryName, 'Varanda');
-  assert.match(created.proposal.warnings.join(' '), /até 3 ambientes/);
+  assert.match(created.proposal.warnings.join(' '), /3 cômodos ficam abertos/);
+  assert.equal(created.proposal.lockedRoom, true, 'sem vaga livre, a proposta vira convite aos planos');
+});
+
+test('cômodo trancado no gratuito vira aviso na proposta, e a escolha de ambiente só mostra os abertos', async () => {
+  const locked = { ...snapshot, limits: { environments: 2, itemsPerEnvironment: 10 }, lockedCategoryIds: ['sala'], freeRoomSlots: 0 };
+  const create = await runNinoTool('criar_item', { nome: 'Tapete', ambiente: 'Sala' }, locked, noAssess);
+  assert.equal(create.kind, 'proposal');
+  assert.equal(create.proposal.lockedRoom, true);
+  assert.match(create.proposal.warnings.join(' '), /trancado no plano gratuito/);
+  const open = await runNinoTool('criar_item', { nome: 'Abajur' }, locked, noAssess);
+  assert.deepEqual(open.proposal.categoryOptions.map(category => category.id), ['cozinha', 'quarto']);
+  assert.equal(open.proposal.lockedRoom, undefined);
+  const status = await runNinoTool('marcar_situacao', { item: 'Luminária de chão', situacao: 'comprado' }, locked, noAssess);
+  assert.equal(status.proposal.lockedRoom, true);
+  const edit = await runNinoTool('editar_item', { item: 'Sofá', quantidade: 2 }, locked, noAssess);
+  assert.equal(edit.proposal.lockedRoom, true);
+  const moveIn = await runNinoTool('mover_item', { item: 'Geladeira', para_ambiente: 'Sala' }, locked, noAssess);
+  assert.equal(moveIn.proposal.lockedRoom, true);
+  const moveOut = await runNinoTool('mover_item', { item: 'Sofá', para_ambiente: 'Quarto' }, locked, noAssess);
+  assert.equal(moveOut.proposal.lockedRoom, true);
+  const free = await runNinoTool('marcar_situacao', { item: 'Geladeira', situacao: 'comprado' }, locked, noAssess);
+  assert.equal(free.proposal.lockedRoom, undefined, 'cômodo aberto segue normal');
+  assert.match(describeSnapshot(locked), /Sala \(2 itens, trancado\)/);
+  assert.doesNotMatch(describeSnapshot(snapshot), /trancado/);
 });
 
 test('entradas inválidas viram erro para o modelo, sem exceção', async () => {

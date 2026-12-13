@@ -72,6 +72,11 @@ export interface NinoProposal {
   warnings: string[];
   /** Ambientes para escolher quando o ambiente ficou em aberto. */
   categoryOptions?: NinoCategoryRef[];
+  /**
+   * A ação mexe num cômodo trancado do plano gratuito (ou precisaria de uma vaga que não há): o servidor recusaria.
+   * O app mostra o aviso e troca "Confirmar" pelo convite para abrir todos os cômodos.
+   */
+  lockedRoom?: boolean;
 }
 
 export interface NinoHistoryTurn {

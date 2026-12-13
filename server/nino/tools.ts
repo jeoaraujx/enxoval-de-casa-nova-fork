@@ -30,6 +30,16 @@ export interface NinoSnapshot {
   items: NinoItem[];
   /** Limites do plano do dono do enxoval (nulo: sem limite). */
   limits: { environments: number | null; itemsPerEnvironment: number | null };
+  /** Cômodos trancados no plano gratuito: dá para consultar, não para mudar. */
+  lockedCategoryIds?: string[];
+  /** Vagas livres para abrir ou criar cômodo no gratuito (nulo ou ausente: sem limite, ou desconhecido). */
+  freeRoomSlots?: number | null;
+}
+
+export const LOCKED_ROOM_WARNING = 'Este cômodo está trancado no plano gratuito.';
+
+function isLocked(snapshot: NinoSnapshot, categoryId: string | null | undefined) {
+  return Boolean(categoryId) && (snapshot.lockedCategoryIds ?? []).includes(categoryId!);
 }
 
 /** Palpite de ambiente e de item repetido para um nome novo: catálogo primeiro, depois o Jev. */
@@ -282,6 +292,7 @@ async function proposeCreate(snapshot: NinoSnapshot, input: Record<string, unkno
   const requested = text(input, 'ambiente', 60);
   const wantsNewCategory = input.criar_ambiente === true;
   const warnings: string[] = [];
+  let lockedRoom = false;
 
   let category: NinoCategoryRef | null = null;
   let newCategoryName: string | undefined;
@@ -293,8 +304,11 @@ async function proposeCreate(snapshot: NinoSnapshot, input: Record<string, unkno
       newCategoryName = requested;
       source = 'pedido';
       const limit = snapshot.limits.environments;
-      if (limit !== null && snapshot.categories.length >= limit)
-        warnings.push(`O plano gratuito tem até ${limit} ambientes, e a lista já tem ${snapshot.categories.length}.`);
+      const free = snapshot.freeRoomSlots ?? (limit === null ? null : limit - snapshot.categories.length);
+      if (limit !== null && free !== null && free <= 0) {
+        warnings.push(`No plano gratuito, ${limit} cômodos ficam abertos para editar, e não há vaga livre para um novo.`);
+        lockedRoom = true;
+      }
     } else {
       throw new ToolInputError(`Não há ambiente "${requested}" na lista. Ambientes: ${snapshot.categories.map(c => c.name).join(', ')}. Use um deles, ou pergunte se a pessoa quer criar esse ambiente.`);
     }
@@ -310,8 +324,13 @@ async function proposeCreate(snapshot: NinoSnapshot, input: Record<string, unkno
   const same = snapshot.items.find(item => foldText(item.name) === foldText(name));
   if (same) warnings.push(`Você já tem "${same.name}" em ${categoryName(snapshot, same.categoryId)}.`);
   else if (assessment.overlapsWith) warnings.push(`Parece com "${assessment.overlapsWith}", que já está na lista.`);
-  const limit = limitWarning(snapshot, category?.id ?? null);
-  if (limit) warnings.push(limit);
+  if (category && isLocked(snapshot, category.id)) {
+    warnings.push(LOCKED_ROOM_WARNING);
+    lockedRoom = true;
+  } else {
+    const limit = limitWarning(snapshot, category?.id ?? null);
+    if (limit) warnings.push(limit);
+  }
 
   const itemStatus = status(input, 'situacao') ?? 'researching';
   const action: NinoAction = {
@@ -331,8 +350,15 @@ async function proposeCreate(snapshot: NinoSnapshot, input: Record<string, unkno
     action,
     summary: where ? `Adicionar ${name} em ${where}` : `Adicionar ${name}`,
     warnings,
-    ...(category || newCategoryName ? {} : { categoryOptions: snapshot.categories })
+    ...(lockedRoom ? { lockedRoom } : {}),
+    // Para escolher, só os cômodos abertos.
+    ...(category || newCategoryName ? {} : { categoryOptions: snapshot.categories.filter(option => !isLocked(snapshot, option.id)) })
   };
+}
+
+/** Aviso e marca de cômodo trancado para editar, mover ou marcar um item. */
+function lockedExtras(snapshot: NinoSnapshot, ...categoryIds: string[]) {
+  return categoryIds.some(id => isLocked(snapshot, id)) ? { warnings: [LOCKED_ROOM_WARNING], lockedRoom: true } : null;
 }
 
 function proposeUpdate(snapshot: NinoSnapshot, input: Record<string, unknown>): NinoProposal {
@@ -357,7 +383,8 @@ function proposeUpdate(snapshot: NinoSnapshot, input: Record<string, unknown>): 
     tool: 'editar_item',
     action: { type: 'update', itemId: item.id, itemName: item.name, changes },
     summary: `Mudar ${item.name}: ${parts.join(', ')}`,
-    warnings: []
+    warnings: [],
+    ...lockedExtras(snapshot, item.categoryId)
   };
 }
 
@@ -374,7 +401,8 @@ function proposeMove(snapshot: NinoSnapshot, input: Record<string, unknown>): Ni
     tool: 'mover_item',
     action: { type: 'move', itemId: item.id, itemName: item.name, from, to },
     summary: `Mover ${item.name} de ${from.name} para ${to.name}`,
-    warnings: warning ? [warning] : []
+    warnings: warning ? [warning] : [],
+    ...lockedExtras(snapshot, from.id, to.id)
   };
 }
 
@@ -389,7 +417,8 @@ function proposeStatus(snapshot: NinoSnapshot, input: Record<string, unknown>): 
     tool: 'marcar_situacao',
     action: { type: 'status', itemId: item.id, itemName: item.name, status: next, ...(paid !== undefined ? { priceCents: paid } : {}) },
     summary: `Marcar ${item.name} como ${statusLabel(next).toLowerCase()}${paid !== undefined ? ` por ${formatCents(paid)}` : ''}`,
-    warnings: []
+    warnings: [],
+    ...lockedExtras(snapshot, item.categoryId)
   };
 }
 
@@ -415,8 +444,13 @@ export async function runNinoTool(name: string, rawInput: unknown, snapshot: Nin
 /** Lista compacta para o contexto do modelo. Acima do teto, o modelo usa buscar_itens. */
 export const CONTEXT_ITEM_LIMIT = 120;
 export function describeSnapshot(snapshot: NinoSnapshot) {
-  const environments = snapshot.categories.map(category => `${category.name} (${itemsInCategory(snapshot, category.id)} itens)`).join(', ') || 'nenhum';
-  const header = `Ambientes: ${environments}.`;
+  const environments = snapshot.categories
+    .map(category => `${category.name} (${itemsInCategory(snapshot, category.id)} itens${isLocked(snapshot, category.id) ? ', trancado' : ''})`)
+    .join(', ') || 'nenhum';
+  const lockedNote = (snapshot.lockedCategoryIds ?? []).length > 0
+    ? '\nAmbientes trancados estão no plano gratuito: dá para consultar, mas mudanças neles só valem abrindo todos os cômodos. Se a pessoa pedir uma mudança num deles, proponha mesmo assim: o app avisa e mostra como abrir.'
+    : '';
+  const header = `Ambientes: ${environments}.${lockedNote}`;
   if (snapshot.items.length > CONTEXT_ITEM_LIMIT)
     return `${header}\nA lista tem ${snapshot.items.length} itens: use buscar_itens para achar um item.`;
   const lines = snapshot.items.map(item => itemLine(snapshot, item));
