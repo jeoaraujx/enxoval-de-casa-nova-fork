@@ -17,6 +17,7 @@ import { recordReturn } from './lifecycle/tracking.ts';
 import { registerFeedbackRoutes } from './feedback.ts';
 import { registerAiRoutes } from './ai.ts';
 import { registerNinoRoutes } from './nino/routes.ts';
+import { registerCondoRoutes } from './condo/routes.ts';
 import { urgencyKey } from './services/jev.ts';
 import { findItemInTitle, linkItemsToCatalog, queueResolution } from './catalog/store.ts';
 import { registerCatalogRoutes } from './catalog/routes.ts';
@@ -1469,6 +1470,7 @@ export function registerApiRoutes(app: Express, options?: { googleEndpoints?: Go
   registerFeedbackRoutes(router, requireCurrentUser);
   registerAiRoutes(router, { requireUser: requireCurrentUser, fetchItems, fetchCategories });
   registerNinoRoutes(router, { requireUser: requireCurrentUser, fetchItems, fetchCategories });
+  registerCondoRoutes(router, { requireUser: requireCurrentUser });
   registerCatalogRoutes(router, { requireUser: requireCurrentUser });
   registerItemOfferRoutes(router, { requireUser: requireCurrentUser, requireEnxovalMember, fetchItemRow });
   registerItemDocumentRoutes(router, { requireUser: requireCurrentUser, requireEnxovalMember, fetchItemRow });
