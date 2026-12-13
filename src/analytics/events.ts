@@ -43,6 +43,8 @@ export const EVENT_PROPERTIES = {
   document_uploaded: ['kind', 'source'], warranty_set: ['months'],
   offer_added: ['offers'], offer_promoted: ['cheapest'], offer_cheapest_found: ['savings_cents'],
   store_mode_opened: ['offline'], store_mode_item_checked: ['offline'], store_mode_offline_sync: ['count'],
+  // Até a chave: só a chave da etapa do catálogo ('custom' para etapa própria), nunca o título.
+  handover_date_set: ['off_plan'], handover_step_done: ['step'],
 } as const;
 
 export type AnalyticsEvent = keyof typeof EVENT_PROPERTIES;
