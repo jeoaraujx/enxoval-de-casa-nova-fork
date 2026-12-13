@@ -641,13 +641,20 @@ export function resolvePasteRooms(
 
 /**
  * Ambiente sugerido para o que ninguém soube dizer: o ambiente aberto na tela; senão, o primeiro do enxoval; senão,
- * o mais usado pela própria lista; senão, "Casa".
+ * o mais usado pela própria lista; senão, "Casa". Com o cadeado, quem chama passa só os cômodos abertos em
+ * `categoryNames` e os trancados em `unavailable`, para a sugestão nunca cair num cômodo que não recebe itens.
  */
-export function defaultPasteRoom(activeCategoryName: string | null | undefined, categoryNames: readonly string[], resolved: readonly string[]) {
+export function defaultPasteRoom(
+  activeCategoryName: string | null | undefined,
+  categoryNames: readonly string[],
+  resolved: readonly string[],
+  unavailable: readonly string[] = [],
+) {
   if (activeCategoryName) return activeCategoryName;
   if (categoryNames.length) return categoryNames[0];
+  const blocked = new Set(unavailable.map(foldText));
   const counts = new Map<string, number>();
-  for (const name of resolved) counts.set(name, (counts.get(name) ?? 0) + 1);
+  for (const name of resolved) if (!blocked.has(foldText(name))) counts.set(name, (counts.get(name) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "Casa";
 }
 
@@ -656,53 +663,126 @@ export function defaultPasteRoom(activeCategoryName: string | null | undefined, 
 export interface PastePlanLimits {
   environments: number | null;
   itemsPerEnvironment: number | null;
+  /**
+   * Vagas de cômodo livres (casa toda com cadeado): quantos cômodos novos ainda podem ser criados. `null`: sem limite
+   * (plano pago). Sem o campo, vale a conta antiga (limite de ambientes menos os que já existem).
+   */
+  freeSlots?: number | null;
 }
 
-export type PasteBlock = "environments" | "items";
+/** locked: cômodo trancado · environments: cômodo novo sem vaga · items: cômodo cheio no gratuito. */
+export type PasteBlock = "locked" | "environments" | "items";
+
+export interface PasteRoomState {
+  name: string;
+  itemCount: number;
+  /** Trancado no plano gratuito: não recebe itens. */
+  locked?: boolean;
+}
+
+export interface PasteRedirect {
+  /** Cômodo novo que a lista pediu e não coube. */
+  from: string;
+  /** Cômodo aberto que recebeu as linhas. */
+  to: string;
+  count: number;
+}
 
 export interface PasteFit {
   /** Por entrada, na ordem: null cabe; senão, o limite que a barra. Entradas desmarcadas ficam null. */
   blocked: (PasteBlock | null)[];
+  /** Ambiente que cada entrada vai usar de fato (muda quando o cômodo novo não tem vaga e a linha vai para o sugerido). */
+  targets: string[];
   /** Ambientes que a colagem vai criar (só os que cabem). */
   newRooms: string[];
-  /** Ambientes pedidos pela lista que não cabem no plano. */
+  /** Ambientes novos pedidos pela lista que não cabem no plano (as linhas deles vão para o sugerido, se der). */
   blockedRooms: string[];
+  /** Cômodos trancados que a lista pediu (as linhas deles não são enviadas). */
+  lockedRooms: string[];
+  /** Linhas que iam para um cômodo novo sem vaga e foram para o cômodo sugerido. */
+  redirected: PasteRedirect[];
+  /** Cômodos abertos (existentes ou novos desta colagem) que ainda aceitam itens, com quantos cabem (null: sem limite). */
+  openRooms: { name: string; room: number | null }[];
   /** Quantas entradas marcadas cabem. */
   fitting: number;
 }
 
 /**
- * O que cabe no plano, na ordem da lista: ambientes novos contam no limite de ambientes; cada ambiente aceita até o
- * limite de itens, somando os que já tem. O servidor confere de novo a cada item; isto só explica antes.
+ * O que cabe no plano, na ordem da lista. Cômodo trancado não recebe nada. Cômodo novo ocupa uma vaga livre; sem
+ * vaga, as linhas vão para `fallback` (o cômodo sugerido aberto), com aviso. Cada cômodo aceita até o limite de
+ * itens, somando os que já tem. O servidor confere de novo a cada item; isto só explica antes e evita mandar o que
+ * ele recusaria.
  */
 export function fitPasteToPlan(
   entries: readonly { categoryName: string; included: boolean }[],
-  existing: readonly { name: string; itemCount: number }[],
+  existing: readonly PasteRoomState[],
   limits: PastePlanLimits,
+  options: { fallback?: string | null } = {},
 ): PasteFit {
   const counts = new Map(existing.map((category) => [foldText(category.name), category.itemCount]));
-  let environments = existing.length;
+  const names = new Map(existing.map((category) => [foldText(category.name), category.name]));
+  const locked = new Set(existing.filter((category) => category.locked).map((category) => foldText(category.name)));
+  let freeSlots =
+    limits.freeSlots !== undefined
+      ? limits.freeSlots
+      : limits.environments === null
+        ? null
+        : Math.max(limits.environments - existing.length, 0);
   const newRooms: string[] = [];
   const blockedRooms: string[] = [];
+  const lockedRooms: string[] = [];
+  const redirected: PasteRedirect[] = [];
+  const targets: string[] = [];
   let fitting = 0;
+
+  /** Garante o cômodo: "ok" se existe aberto ou acabou de ganhar vaga. */
+  const ensure = (name: string): "ok" | "locked" | "no-slot" => {
+    const key = foldText(name);
+    if (locked.has(key)) return "locked";
+    if (counts.has(key)) return "ok";
+    if (freeSlots !== null && freeSlots <= 0) return "no-slot";
+    if (freeSlots !== null) freeSlots -= 1;
+    counts.set(key, 0);
+    names.set(key, name);
+    newRooms.push(name);
+    return "ok";
+  };
+  const fallback = options.fallback?.trim() ? options.fallback : null;
+
   const blocked = entries.map((entry): PasteBlock | null => {
+    targets.push(entry.categoryName);
     if (!entry.included) return null;
-    const key = foldText(entry.categoryName);
-    if (!counts.has(key)) {
-      if (blockedRooms.some((name) => foldText(name) === key)) return "environments";
-      if (limits.environments !== null && environments >= limits.environments) {
-        blockedRooms.push(entry.categoryName);
-        return "environments";
-      }
-      environments += 1;
-      counts.set(key, 0);
-      newRooms.push(entry.categoryName);
+    let target = entry.categoryName;
+    const state = ensure(target);
+    if (state === "locked") {
+      if (!lockedRooms.some((name) => foldText(name) === foldText(target))) lockedRooms.push(names.get(foldText(target)) ?? target);
+      return "locked";
     }
+    if (state === "no-slot") {
+      if (!blockedRooms.some((name) => foldText(name) === foldText(target))) blockedRooms.push(target);
+      if (!fallback || foldText(fallback) === foldText(target) || ensure(fallback) !== "ok") return "environments";
+      const to = names.get(foldText(fallback)) ?? fallback;
+      const known = redirected.find((move) => foldText(move.from) === foldText(target));
+      if (known) known.count += 1;
+      else redirected.push({ from: target, to, count: 1 });
+      target = to;
+      targets[targets.length - 1] = to;
+    }
+    const key = foldText(target);
     const count = counts.get(key)!;
     if (limits.itemsPerEnvironment !== null && count >= limits.itemsPerEnvironment) return "items";
     counts.set(key, count + 1);
     fitting += 1;
     return null;
   });
-  return { blocked, newRooms, blockedRooms, fitting };
+
+  const openRooms = [...counts]
+    .filter(([key]) => !locked.has(key))
+    .map(([key, count]) => ({
+      name: names.get(key)!,
+      room: limits.itemsPerEnvironment === null ? null : Math.max(limits.itemsPerEnvironment - count, 0),
+    }))
+    .filter((room) => room.room === null || room.room > 0);
+
+  return { blocked, targets, newRooms, blockedRooms, lockedRooms, redirected, openRooms, fitting };
 }

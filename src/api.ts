@@ -823,7 +823,7 @@ export const reserveHousewarmingQuotas = (slug: string, input: {
 // "Cole a lista que você já tem" (src/utils/pasteList.ts).
 const pasteListPath = (id: string) => `/api/enxovais/${encodeURIComponent(id)}/paste-list`;
 export const fetchPasteListLimits = (id: string) =>
-  request<{ free: boolean; environments: number | null; itemsPerEnvironment: number | null }>(`${pasteListPath(id)}/limits`);
+  request<{ free: boolean; environments: number | null; itemsPerEnvironment: number | null; roomSlots?: RoomSlots; lockedCategoryIds?: string[] }>(`${pasteListPath(id)}/limits`);
 export const undoPasteList = (id: string, input: { itemIds: string[]; categoryIds: string[] }) =>
   request<{ removedItems: string[]; removedCategories: string[] }>(`${pasteListPath(id)}/undo`, { method: 'POST', body: JSON.stringify(input) });
 

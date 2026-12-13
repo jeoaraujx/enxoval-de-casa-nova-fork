@@ -1,13 +1,15 @@
 // "Cole a lista que você já tem". O texto é lido no app (src/utils/pasteList.ts) e os itens são criados pela rota de
 // itens que já existe, um por vez e com os mesmos limites do plano. Aqui ficam só duas coisas:
-//  - GET  /api/enxovais/:id/paste-list/limits: os limites do plano de quem é dono do enxoval, para a prévia avisar
-//    antes o que não cabe no gratuito (convidados herdam o plano de quem convidou, como no resto do app);
+//  - GET  /api/enxovais/:id/paste-list/limits: os limites do plano de quem é dono do enxoval, as vagas de cômodo
+//    livres e os cômodos trancados, para a prévia avisar antes o que não cabe no gratuito (convidados herdam o plano
+//    de quem convidou, como no resto do app);
 //  - POST /api/enxovais/:id/paste-list/undo: o "Desfazer" do aviso. Apaga numa transação os itens que a própria
 //    pessoa acabou de criar e os ambientes criados pela colagem que ficaram vazios.
 import type { Request, Router } from 'express';
 import { getPool, withTransaction, type Queryable } from '../database.ts';
 import { asyncHandler, HttpError, rateLimit } from '../security.ts';
 import { effectivePlanSql } from '../freemium.ts';
+import { loadRoomAccess } from '../lockedRooms/access.ts';
 import { isAccountPlan, planLimits } from '../../src/plans.ts';
 import { PASTE_LIMITS } from '../../src/utils/pasteList.ts';
 import type { AuthUser } from '../../src/types.ts';
@@ -44,7 +46,19 @@ export function registerPasteListRoutes(router: Router, deps: Deps) {
     if (!result.rows[0]) throw new HttpError(404, 'Enxoval não encontrado.');
     const plan = isAccountPlan(result.rows[0].plan) ? result.rows[0].plan : 'free';
     const limits = planLimits(plan);
-    res.json({ free: plan === 'free', environments: limits.environments, itemsPerEnvironment: limits.itemsPerEnvironment });
+    // Casa toda com cadeado: a prévia precisa saber quantas vagas de cômodo sobram e quais cômodos estão trancados,
+    // para nunca mandar um item que o servidor vai recusar.
+    const access = await loadRoomAccess(getPool(), enxovalId);
+    const lockedCategoryIds = access.limit === null ? [] : (await getPool().query<{ id: string }>(
+      'SELECT id FROM categories WHERE enxoval_id = $1 ORDER BY sort_order ASC, name ASC', [enxovalId]))
+      .rows.map(row => row.id).filter(id => !access.openIds.has(id));
+    res.json({
+      free: plan === 'free',
+      environments: limits.environments,
+      itemsPerEnvironment: limits.itemsPerEnvironment,
+      roomSlots: access.slots,
+      lockedCategoryIds
+    });
   }));
 
   router.post('/enxovais/:id/paste-list/undo', rateLimit(30, 10 * 60_000, 'Muitos pedidos de desfazer seguidos. Aguarde um instante.'), asyncHandler(async (req, res) => {

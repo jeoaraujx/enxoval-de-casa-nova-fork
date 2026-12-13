@@ -310,3 +310,68 @@ test('plano gratuito: ambientes novos contam no limite e cada ambiente aceita at
   assert.equal(paid.fitting, 7);
   assert.deepEqual(paid.newRooms, ['Quarto', 'Banheiro']);
 });
+
+test('cadeado: linha em cômodo trancado não é enviada; cômodo novo só com vaga livre, o resto vai para o sugerido', () => {
+  const existing = [
+    { name: 'Cozinha', itemCount: 9 },
+    { name: 'Sala', itemCount: 2 },
+    { name: 'Quarto', itemCount: 4, locked: true },
+    { name: 'Banheiro', itemCount: 0, locked: true },
+  ];
+  const limits = { environments: 2, itemsPerEnvironment: 10, freeSlots: 1 };
+  const entries = [
+    { categoryName: 'quarto', included: true },
+    { categoryName: 'Quarto', included: true },
+    { categoryName: 'Varanda', included: true },
+    { categoryName: 'Escritório', included: true },
+    { categoryName: 'Escritorio', included: true },
+    { categoryName: 'Cozinha', included: true },
+    { categoryName: 'Cozinha', included: true },
+    { categoryName: 'Banheiro', included: false },
+  ];
+  const fit = fitPasteToPlan(entries, existing, limits, { fallback: 'Sala' });
+  assert.deepEqual(fit.blocked, ['locked', 'locked', null, null, null, null, 'items', null]);
+  assert.deepEqual(fit.lockedRooms, ['Quarto']);
+  assert.deepEqual(fit.newRooms, ['Varanda']);
+  assert.deepEqual(fit.blockedRooms, ['Escritório']);
+  assert.deepEqual(fit.redirected, [{ from: 'Escritório', to: 'Sala', count: 2 }]);
+  assert.deepEqual(fit.targets, ['quarto', 'Quarto', 'Varanda', 'Sala', 'Sala', 'Cozinha', 'Cozinha', 'Banheiro']);
+  assert.equal(fit.fitting, 4);
+  // Para onde levar as linhas trancadas: só cômodos abertos com espaço (a Cozinha encheu).
+  assert.deepEqual(fit.openRooms, [{ name: 'Sala', room: 6 }, { name: 'Varanda', room: 9 }]);
+  // O sugerido também tem limite de itens: o que passa dele fica marcado como cheio.
+  const full = fitPasteToPlan(
+    Array.from({ length: 3 }, () => ({ categoryName: 'Lavanderia', included: true })),
+    [{ name: 'Cozinha', itemCount: 9 }],
+    { environments: 2, itemsPerEnvironment: 10, freeSlots: 0 },
+    { fallback: 'Cozinha' },
+  );
+  assert.deepEqual(full.blocked, [null, 'items', 'items']);
+  assert.deepEqual(full.redirected, [{ from: 'Lavanderia', to: 'Cozinha', count: 3 }]);
+});
+
+test('cadeado: sem cômodo sugerido aberto, o cômodo novo sem vaga fica de fora; trancado nunca vira sugerido', () => {
+  const existing = [{ name: 'Quarto', itemCount: 0, locked: true }];
+  const noFallback = fitPasteToPlan([{ categoryName: 'Sala', included: true }], existing, { environments: 2, itemsPerEnvironment: 10, freeSlots: 0 });
+  assert.deepEqual(noFallback.blocked, ['environments']);
+  assert.deepEqual(noFallback.redirected, []);
+  const lockedFallback = fitPasteToPlan([{ categoryName: 'Sala', included: true }], existing, { environments: 2, itemsPerEnvironment: 10, freeSlots: 0 }, { fallback: 'Quarto' });
+  assert.deepEqual(lockedFallback.blocked, ['environments']);
+  // Sugerido novo (enxoval sem cômodo aberto) ocupa a vaga que sobrar.
+  const newFallback = fitPasteToPlan(
+    [{ categoryName: 'Sala', included: true }, { categoryName: 'Varanda', included: true }],
+    existing,
+    { environments: 2, itemsPerEnvironment: 10, freeSlots: 1 },
+    { fallback: 'Sala' },
+  );
+  assert.deepEqual(newFallback.blocked, [null, null]);
+  assert.deepEqual(newFallback.newRooms, ['Sala']);
+  assert.deepEqual(newFallback.targets, ['Sala', 'Sala']);
+  // Plano pago: nada trancado, vagas sem limite.
+  const paid = fitPasteToPlan([{ categoryName: 'Sala', included: true }, { categoryName: 'Varanda', included: true }], [], { environments: null, itemsPerEnvironment: null, freeSlots: null });
+  assert.deepEqual(paid.blocked, [null, null]);
+  assert.deepEqual(paid.openRooms, [{ name: 'Sala', room: null }, { name: 'Varanda', room: null }]);
+  // O sugerido nunca é um cômodo trancado, mesmo sendo o mais pedido pela lista.
+  assert.equal(defaultPasteRoom(null, [], ['Quarto', 'Quarto', 'Sala'], ['quarto']), 'Sala');
+  assert.equal(defaultPasteRoom(null, ['Cozinha'], ['Quarto'], ['Quarto']), 'Cozinha');
+});

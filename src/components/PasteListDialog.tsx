@@ -14,6 +14,7 @@ import {
 import { capture } from "../analytics";
 import { foldText } from "../catalog/normalize";
 import { ITEM_STATUS_META } from "../itemStatus";
+import { openLockedRoomPaywall } from "../lockedRooms";
 import { isLimitCode } from "../plans";
 import type { CatalogNameMatch, EnxovalCategory, EnxovalItem } from "../types";
 import {
@@ -42,6 +43,16 @@ const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "curren
 
 type Phase = "write" | "review" | "saving";
 type CatalogState = "idle" | "loading" | "ready" | "failed";
+type LimitsState = "loading" | "ready" | "failed";
+
+/** O que a prévia sabe do plano: limites, vagas de cômodo livres e cômodos trancados (casa toda com cadeado). */
+interface PasteLimits extends PastePlanLimits {
+  lockedIds: ReadonlySet<string> | null;
+}
+
+/** Lista de nomes em português: "A", "A e B", "A, B e C". */
+const joinNames = (names: readonly string[]) =>
+  names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
 
 interface PasteListDialogProps {
   isOpen: boolean;
@@ -68,18 +79,31 @@ function PasteListFlow({ onClose, enxovalId, categories, items, activeCategoryId
   const [parsed, setParsed] = useState<PasteListResult | null>(null);
   const [matches, setMatches] = useState<(CatalogNameMatch | null)[]>([]);
   const [catalogState, setCatalogState] = useState<CatalogState>("idle");
-  const [limits, setLimits] = useState<PastePlanLimits | null>(null);
+  const [limits, setLimits] = useState<PasteLimits | null>(null);
+  const [limitsState, setLimitsState] = useState<LimitsState>("loading");
+  const [moveTarget, setMoveTarget] = useState("");
+  const [moved, setMoved] = useState(0);
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
   const [rooms, setRooms] = useState<ReadonlyMap<string, string>>(new Map());
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const stopRef = useRef(false);
 
-  // Limites do plano de quem é dono do enxoval, para avisar antes o que não cabe. Sem resposta, o servidor avisa depois.
+  // Limites do plano de quem é dono do enxoval, vagas de cômodo e cômodos trancados, para avisar antes o que não cabe.
+  // Sem resposta, vale o cadeado que o app já conhece e o servidor avisa o resto depois.
   useEffect(() => {
     let alive = true;
     fetchPasteListLimits(enxovalId)
-      .then((value) => { if (alive) setLimits({ environments: value.environments, itemsPerEnvironment: value.itemsPerEnvironment }); })
-      .catch(() => undefined);
+      .then((value) => {
+        if (!alive) return;
+        setLimits({
+          environments: value.environments,
+          itemsPerEnvironment: value.itemsPerEnvironment,
+          freeSlots: value.roomSlots ? (value.roomSlots.limit === null ? null : value.roomSlots.free) : undefined,
+          lockedIds: value.lockedCategoryIds ? new Set(value.lockedCategoryIds) : null,
+        });
+        setLimitsState("ready");
+      })
+      .catch(() => { if (alive) setLimitsState("failed"); });
     return () => { alive = false; };
   }, [enxovalId]);
 
@@ -106,29 +130,55 @@ function PasteListFlow({ onClose, enxovalId, categories, items, activeCategoryId
   }, [parsed]);
 
   const categoryNames = useMemo(() => categories.map((category) => category.name), [categories]);
-  const activeCategoryName = categories.find((category) => category.id === activeCategoryId)?.name;
+  // Cômodos trancados: a resposta do servidor manda; antes dela (ou sem ela), o que o app já sabe.
+  const isLocked = useMemo(() => {
+    const ids = limits?.lockedIds ?? new Set(categories.filter((category) => category.locked).map((category) => category.id));
+    return (category: EnxovalCategory) => ids.has(category.id);
+  }, [limits, categories]);
+  const lockedNames = useMemo(() => categories.filter(isLocked).map((category) => category.name), [categories, isLocked]);
+  const openNames = useMemo(() => categories.filter((category) => !isLocked(category)).map((category) => category.name), [categories, isLocked]);
+  const activeCategory = categories.find((category) => category.id === activeCategoryId);
+  const activeOpenName = activeCategory && !isLocked(activeCategory) ? activeCategory.name : null;
 
-  const entries = useMemo<PasteEntry[]>(() => {
-    if (!parsed) return [];
+  // Cômodo sugerido: sempre um aberto (ou um novo, se ainda houver vaga). Recebe o que não tem título nem catálogo e
+  // o que a lista pede em cômodo novo quando não há mais vaga.
+  const fallback = useMemo(() => {
+    if (!parsed) return "";
     const first = resolvePasteRooms(parsed.items, categoryNames, matches, "");
-    const fallback = defaultPasteRoom(activeCategoryName, categoryNames, first.map((entry) => entry.categoryName).filter(Boolean));
-    return resolvePasteRooms(parsed.items, categoryNames, matches, fallback);
-  }, [parsed, categoryNames, matches, activeCategoryName]);
+    return defaultPasteRoom(activeOpenName, openNames, first.map((entry) => entry.categoryName).filter(Boolean), lockedNames);
+  }, [parsed, categoryNames, matches, activeOpenName, openNames, lockedNames]);
+
+  const entries = useMemo<PasteEntry[]>(
+    () => (parsed ? resolvePasteRooms(parsed.items, categoryNames, matches, fallback) : []),
+    [parsed, categoryNames, matches, fallback],
+  );
 
   const final = useMemo(
     () => entries.map((entry) => ({ ...entry, categoryName: rooms.get(entry.key) ?? entry.categoryName, included: !excluded.has(entry.key) })),
     [entries, rooms, excluded],
   );
   const existingCounts = useMemo(
-    () => categories.map((category) => ({ name: category.name, itemCount: items.filter((item) => item.categoryId === category.id).length })),
-    [categories, items],
+    () => categories.map((category) => ({
+      name: category.name,
+      itemCount: items.filter((item) => item.categoryId === category.id).length,
+      locked: isLocked(category),
+    })),
+    [categories, items, isLocked],
   );
   const fit = useMemo(
-    () => fitPasteToPlan(final, existingCounts, limits ?? { environments: null, itemsPerEnvironment: null }),
-    [final, existingCounts, limits],
+    () => fitPasteToPlan(final, existingCounts, limits ?? { environments: null, itemsPerEnvironment: null, freeSlots: null }, { fallback }),
+    [final, existingCounts, limits, fallback],
   );
-  const toCreate = final.filter((entry, index) => entry.included && fit.blocked[index] === null);
+  // O que vai para o servidor: só o que cabe, já no cômodo de destino (o sugerido, quando o cômodo novo não tem vaga).
+  const toCreate = final
+    .map((entry, index) => ({ ...entry, categoryName: fit.targets[index] ?? entry.categoryName, blocked: fit.blocked[index] }))
+    .filter((entry) => entry.included && entry.blocked === null);
   const blockedCount = fit.blocked.filter(Boolean).length;
+  const lockedEntries = final.filter((entry, index) => entry.included && fit.blocked[index] === "locked");
+  const redirectedCount = fit.redirected.reduce((total, move) => total + move.count, 0);
+  // Para onde dá para levar as linhas de cômodo trancado: cômodos abertos que ainda aceitam itens.
+  const moveOptions = fit.openRooms;
+  const moveTo = moveOptions.some((room) => room.name === moveTarget) ? moveTarget : (moveOptions[0]?.name ?? "");
 
   // Cômodos para escolher: os do enxoval e os que a lista pede, sem repetir.
   const roomOptions = useMemo(() => {
@@ -137,6 +187,7 @@ function PasteListFlow({ onClose, enxovalId, categories, items, activeCategoryId
       if (name && !names.some((known) => foldText(known) === foldText(name))) names.push(name);
     return names;
   }, [categoryNames, entries]);
+  const lockedKeys = useMemo(() => new Set(lockedNames.map(foldText)), [lockedNames]);
 
   // Grupos na ordem em que aparecem; "Escolha o cômodo" primeiro, com o que ninguém soube dizer.
   const groups = useMemo(() => {
@@ -164,20 +215,37 @@ function PasteListFlow({ onClose, enxovalId, categories, items, activeCategoryId
     setParsed(result);
     setExcluded(new Set());
     setRooms(new Map());
+    setMoved(0);
     setPhase("review");
   }
 
   function openPlans() {
+    // Cômodo trancado: o mesmo convite do resto do app ("Abra todos os cômodos da sua casa").
+    if (fit.lockedRooms.length) {
+      openLockedRoomPaywall("paste_list");
+      return;
+    }
     const code = fit.blockedRooms.length ? "LIMIT_REACHED_ENVIRONMENTS" : "LIMIT_REACHED_ITEMS";
     const message = fit.blockedRooms.length
-      ? `Sua lista pede ${plural(fit.newRooms.length + fit.blockedRooms.length, "cômodo novo", "cômodos novos")}. Nos planos, todos entram de uma vez.`
+      ? `Sua lista pede ${plural(fit.newRooms.length + fit.blockedRooms.length, "cômodo novo", "cômodos novos")}. Abrindo a casa toda, cada um ganha o seu.`
       : "Sua lista tem mais itens do que cabem em um cômodo no plano gratuito. Nos planos, entra tudo de uma vez.";
     if (isLimitCode(code))
       window.dispatchEvent(new CustomEvent<LimitReachedDetail>(LIMIT_REACHED_EVENT, { detail: { code, message } }));
   }
 
+  /** Leva as linhas de cômodo trancado para um cômodo aberto (escolha da pessoa). */
+  function moveLockedLines() {
+    if (!moveTo || !lockedEntries.length) return;
+    setRooms((current) => {
+      const next = new Map(current);
+      for (const entry of lockedEntries) next.set(entry.key, moveTo);
+      return next;
+    });
+    setMoved((count) => count + lockedEntries.length);
+  }
+
   async function save() {
-    if (!toCreate.length || catalogState === "loading") return;
+    if (!toCreate.length || catalogState === "loading" || limitsState === "loading") return;
     stopRef.current = false;
     setPhase("saving");
     setProgress({ done: 0, total: toCreate.length });
@@ -224,6 +292,9 @@ function PasteListFlow({ onClose, enxovalId, categories, items, activeCategoryId
       skipped_lines: parsed?.skipped.length ?? 0,
       blocked_by_plan: blockedCount,
       bought: toCreate.filter((entry) => entry.item.status !== "researching").length,
+      locked_lines: lockedEntries.length,
+      redirected: redirectedCount,
+      moved,
     });
     if (count) await onRefresh();
     onClose();
@@ -253,13 +324,14 @@ function PasteListFlow({ onClose, enxovalId, categories, items, activeCategoryId
   }
 
   const saving = phase === "saving";
-  const catalogLoading = catalogState === "loading";
+  const catalogLoading = catalogState === "loading" || limitsState === "loading";
   const skipped = parsed?.skipped.length ?? 0;
   const roomCount = new Set(toCreate.map((entry) => foldText(entry.categoryName))).size;
 
   const renderRow = (index: number) => {
     const entry = final[index];
     const block: PasteBlock | null = fit.blocked[index];
+    const target = fit.targets[index] ?? entry.categoryName;
     const id = `paste-item-${index}`;
     const meta = [
       entry.item.quantity > 1 ? `${entry.item.quantity} un.` : "",
@@ -293,10 +365,17 @@ function PasteListFlow({ onClose, enxovalId, categories, items, activeCategoryId
             disabled={saving || !entry.included}
             onChange={(event) => setRooms((current) => new Map(current).set(entry.key, event.target.value))}
           >
-            {roomOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+            {roomOptions.map((name) => (
+              <option key={name} value={name}>{lockedKeys.has(foldText(name)) ? `${name} (trancado)` : name}</option>
+            ))}
           </select>
           {block && entry.included && (
-            <span className="paste-pill">{block === "environments" ? "Cômodo além do gratuito" : "Cômodo cheio no gratuito"}</span>
+            <span className={`paste-pill${block === "locked" ? " is-locked" : ""}`}>
+              {block === "locked" ? "Cômodo trancado" : block === "environments" ? "Sem vaga para cômodo novo" : "Cômodo cheio no gratuito"}
+            </span>
+          )}
+          {!block && entry.included && target !== entry.categoryName && (
+            <span className="paste-pill is-moved">Vai para {target}</span>
           )}
         </div>
       </li>
@@ -360,15 +439,49 @@ function PasteListFlow({ onClose, enxovalId, categories, items, activeCategoryId
               </Button>
             </section>
 
-            {blockedCount > 0 && (
+            {(blockedCount > 0 || redirectedCount > 0) && (
               <section className="paste-plan" aria-labelledby="paste-plan-title">
-                <h4 id="paste-plan-title">{plural(blockedCount, "item não cabe", "itens não cabem")} no plano gratuito</h4>
-                <p>
-                  {fit.blockedRooms.length > 0 && `${fit.blockedRooms.join(", ")} ${fit.blockedRooms.length === 1 ? "passaria" : "passariam"} do limite de ${limits?.environments} cômodos. `}
-                  {limits?.itemsPerEnvironment ? `Cada cômodo guarda até ${limits.itemsPerEnvironment} itens. ` : ""}
-                  Nos planos, sua lista entra inteira de uma vez.
-                </p>
-                <Button variant="outline" type="button" className="paste-plan-button" onClick={openPlans}>Conhecer os planos</Button>
+                <h4 id="paste-plan-title">
+                  {blockedCount > 0
+                    ? `${plural(blockedCount, "item não entra", "itens não entram")} no plano gratuito`
+                    : "Sua lista pede cômodos novos"}
+                </h4>
+                {fit.lockedRooms.length > 0 && (
+                  <p>
+                    {joinNames(fit.lockedRooms)} {fit.lockedRooms.length === 1 ? "está trancado" : "estão trancados"} no plano gratuito.
+                    {" "}{plural(lockedEntries.length, "item fica", "itens ficam")} de fora por enquanto.
+                  </p>
+                )}
+                {fit.redirected.map((move) => (
+                  <p key={move.from}>
+                    Sem vaga para um cômodo novo: {plural(move.count, "item", "itens")} de {move.from} {move.count === 1 ? "foi" : "foram"} para {move.to}.
+                  </p>
+                ))}
+                {fit.blockedRooms.some((name) => !fit.redirected.some((move) => foldText(move.from) === foldText(name))) && (
+                  <p>Sem vaga para cômodo novo: {joinNames(fit.blockedRooms.filter((name) => !fit.redirected.some((move) => foldText(move.from) === foldText(name))))} ficou de fora.</p>
+                )}
+                {fit.blocked.includes("items") && limits?.itemsPerEnvironment ? <p>Cada cômodo aberto guarda até {limits.itemsPerEnvironment} itens no gratuito.</p> : null}
+                <p>Abrindo a casa toda, sua lista entra inteira, cada item no seu cômodo.</p>
+                {lockedEntries.length > 0 && moveOptions.length > 0 && (
+                  <div className="paste-move">
+                    <label className="paste-move-field">
+                      <span>Ou leve {lockedEntries.length === 1 ? "este item" : "estes itens"} para um cômodo aberto</span>
+                      <select value={moveTo} onChange={(event) => setMoveTarget(event.target.value)}>
+                        {moveOptions.map((room) => (
+                          <option key={room.name} value={room.name}>
+                            {room.room === null ? room.name : `${room.name} (cabem ${room.room})`}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <Button variant="outline" type="button" className="paste-plan-button" onClick={moveLockedLines}>
+                      {lockedEntries.length === 1 ? "Mover o item" : `Mover ${lockedEntries.length} itens`}
+                    </Button>
+                  </div>
+                )}
+                <Button variant="outline" type="button" className="paste-plan-button" onClick={openPlans}>
+                  {fit.lockedRooms.length || fit.blockedRooms.length ? "Abrir todos os cômodos" : "Conhecer os planos"}
+                </Button>
               </section>
             )}
 

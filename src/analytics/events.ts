@@ -33,7 +33,7 @@ export const EVENT_PROPERTIES = {
   room_space_saved: ['kind', 'action'], room_measures_opened: ['entry'], item_measured: ['source', 'has_place'],
   fit_warning_shown: ['verdict', 'kind'], measure_suggestion: ['source', 'outcome'],
   nino_opened: ['mode', 'entry'], nino_message: ['mode', 'outcome', 'proposals'], nino_action: ['tool', 'outcome', 'mode'], items_imported: ['count', 'failed', 'stopped', 'catalog_applied'],
-  paste_list_imported: ['count', 'failed', 'rooms', 'new_rooms', 'from_headings', 'from_catalog', 'chosen', 'skipped_lines', 'blocked_by_plan', 'bought'],
+  paste_list_imported: ['count', 'failed', 'rooms', 'new_rooms', 'from_headings', 'from_catalog', 'chosen', 'skipped_lines', 'blocked_by_plan', 'bought', 'locked_lines', 'redirected', 'moved'],
   paste_list_undone: ['count'],
   items_exported: ['format', 'count'], plans_viewed: ['source', 'reason'],
   // Casa toda com cadeado: o que a pessoa tentou num cômodo trancado (sem nomes). Abrir com vaga livre: servidor.
