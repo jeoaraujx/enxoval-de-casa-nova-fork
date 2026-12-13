@@ -94,8 +94,92 @@ Na mão: crie um condomínio, use "Chamar vizinhos", abra o link numa janela an�
 
 ## Para depois
 
-- Seção "Medidas da planta" (feature Cabe no meu apê): o condomínio tem `id` uuid estável e a tela tem o lugar marcado no fim de `src/routes/CondoRoute.tsx`.
 - Tela de admin para `condo_reports` (hoje: tabela + log `condo.report`).
 - Conta apagada sendo a única organização: o condomínio fica sem organização (os membros continuam). Promover alguém automaticamente nesse caso.
 - Mensagem própria na tela de criar conta quando a pessoa chega pelo convite ("Crie sua conta para entrar no condomínio").
 - Avisar por e-mail quando uma lista de interesse passa de N vizinhos (gancho de reengajamento).
+
+## Integração: Medidas da planta (13/12/2026, branch `claude/dif-integracao`)
+
+"Num empreendimento, a primeira pessoa que cadastra a planta pode deixar as medidas para os vizinhos da mesma planta."
+
+### O que mudou
+
+- **Tabela `condo_floor_plans`** (`server/condo/floorPlans.ts`, criada por `migrateCondoFloorPlans`, chamada no fim
+  de `migrateCondo`): condomínio, autor (nulo quando sai, aparece como Vizinho(a)), nome (1 a 80), `rooms` (jsonb,
+  conferido no envio e de novo na leitura), `space_count`, `hidden_at`/`hidden_by`, data.
+- **Formato**: cada cômodo da planta é `{ name, spaces }`, com `spaces` no formato portátil de
+  `GET /api/categories/:id/spaces/export` (`PortableSpace`: tipo, nome, L × A × P em cm, sem ids). Regras puras em
+  `shared/condoFloorPlans.ts`: nome da planta (até 80, sem "@", sem caracteres de controle), até 20 cômodos com nomes
+  únicos (até 40), até 12 espaços por cômodo, um "cômodo inteiro" por cômodo, porta com largura e altura, medidas de
+  1 a 2000 cm, JSON até 32 KB.
+- **Rotas** (todas com sessão; quem não é membro recebe 404):
+  - `GET /api/condos/:condoId/floor-plans` → `{ plans, maxPlans, maxPerAuthor }` (oculta só para organização e autor);
+  - `POST /api/condos/:condoId/floor-plans` `{ name, rooms }` → 201 (rateLimit 30/10 min; 409
+    `CONDO_FLOOR_PLAN_LIMIT` com 20 plantas no condomínio ou 3 da mesma pessoa);
+  - `DELETE /api/condos/:condoId/floor-plans/:id` → só o autor (403 para os outros);
+  - `POST /api/condos/:condoId/floor-plans/:id/visibility` `{ hidden }` → só a organização;
+  - `POST /api/condos/:condoId/floor-plans/:id/copy` `{ enxovalId, targets: [{ room, categoryId }] }` → copia numa
+    transação para cômodos do enxoval da pessoa (404 se não participa do enxoval ou se o cômodo é de outro enxoval;
+    403 `LIMIT_REACHED_LOCKED_ROOM` se algum destino está trancado, sem copiar nada; rateLimit 30/10 min). Responde o
+    que entrou e o que foi pulado por cômodo.
+- **Sair do condomínio** deixa as plantas, sem autor (uma linha a mais no `DELETE /condos/:id/me`).
+- **Tela** (`src/components/CondoFloorPlans.tsx` + `src/condoFloorPlans.css`, no lugar marcado de `CondoRoute`):
+  - sem planta: cartão de abertura macio (sálvia, 18 px) "Compartilhe as medidas da sua planta" com uma ação
+    principal **Compartilhar minhas medidas**;
+  - com plantas: cabeçalho "Medidas da planta" com **Compartilhar as minhas** em contorno e lista limpa (cômodos,
+    medidas, nome, autor, mês) com **Copiar para o meu enxoval**, Apagar (autor) e Ocultar/Mostrar (organização);
+  - **Compartilhar**: nome da planta (16 px) e os cômodos do enxoval que têm medidas, cada um com caixa, resumo das
+    medidas e campo "Nome na planta" (revisável antes de ir para os vizinhos). Sem medidas, leva a **Anotar medidas**
+    (`openRoomMeasures`);
+  - **Copiar**: um seletor por cômodo da planta, com sugestão pelo nome (sem acento e sem caixa; também "Quarto" →
+    "Quarto casal"), "Não copiar" e cômodos trancados desativados "(trancado)", com **Abrir todos os cômodos**
+    (`openLockedRoomPaywall("floor_plan")`). Depois de copiar, recarrega as medidas do enxoval (`loadFit`).
+  - `CondoRoute` recebe `enxovalId` e `categories` do `App` (uma linha em `src/App.tsx`).
+- **Analytics (servidor, só contagens)**: `condo_floor_plan_shared` (`rooms`, `spaces`) e `condo_floor_plan_copied`
+  (`rooms`, `spaces_added`, `spaces_skipped`). Cliente: `locked_room_tapped` aceita `reason: "floor_plan"`.
+
+### Decisões tomadas sem consulta
+
+| Decisão | Motivo |
+|---|---|
+| Copiar **soma e pula** espaço com o mesmo nome (sem acento e sem caixa), em vez de perguntar | Perguntar por espaço é pesado no celular; a medida que a pessoa já anotou é do apartamento dela e vale mais. A mensagem diz quantas ficaram como estavam |
+| "Cômodo inteiro" só entra se o destino não tem; acima de 12 espaços, o resto é pulado | São as regras do Cabe no meu apê (um cômodo por ambiente, 12 espaços); copiar nunca falha por isso |
+| Cópia feita **no servidor**, numa transação | Confere condomínio, enxoval, cadeado e repetição num lugar só; um destino trancado recusa tudo (o app abre o paywall pelo código do erro) |
+| Cômodo trancado aparece no seletor, desativado, com "Abrir todos os cômodos" | Mostra o que falta abrir sem deixar a pessoa tentar e falhar |
+| Compartilhar é **grátis** e copiar também (respeitando o cadeado) | Como o resto do condomínio, é canal de aquisição; a conversão vem do cadeado ao copiar para um cômodo trancado |
+| Nome de cada cômodo é **revisável** no envio; dica para não pôr nomes de pessoas | "Quarto da Júlia" viraria dado pessoal na página dos vizinhos |
+| A planta guarda só nomes e medidas, nunca itens, preços, bloco ou unidade | Pedido de "sem dados pessoais" |
+| 20 plantas por condomínio e **3 por pessoa** | O limite por pessoa evita que um morador ocupe a página toda |
+| Organização oculta pela rota própria (`/visibility`), não pela moderação geral | Não mexe no contrato de `POST /condos/:id/moderation`; denúncia de planta fica para depois |
+| Quem sai deixa a planta como Vizinho(a) | As medidas continuam úteis para o prédio e a pessoa deixa de ser identificável |
+
+### Referências de design consultadas
+
+`npm run design:refs -- loom --random 2` (API do GitHub deu 401; lista do README): **loom** (indicada), **bitbucket**
+e **lovable** (aleatórias). Aproveitado: uma só cor de ação e cartão tingido com cantos generosos para abrir a seção
+(loom); um botão cheio acompanhado só de ações em texto (bitbucket). Descartado pelo filtro da marca: azul de ação,
+pílulas em todos os botões, faixas inclinadas e capturas em placas coloridas. Tudo em `--cm-*`, Fraunces + Nunito.
+
+### Como validar
+
+```bash
+export DATABASE_URL="postgres://postgres@localhost:5433/postgres?host=/tmp/pg"
+node --import tsx --test tests/condo-floor-plans.mjs   # regras puras (nome, validação, sugestão, soma)
+node --import tsx tests/condo-floor-plans-db.mjs       # rotas: 401/404, validação, compartilhar, ler, copiar, cadeado, limites
+CONDO_UI_URL=http://localhost:3000 node tests/condo-ui.mjs   # inclui a seção nova em 320 a 768 px
+```
+
+Na mão: anote medidas na Cozinha (cômodo, nicho e porta), vá ao Meu condomínio, compartilhe "Final 03"; com outra
+conta gratuita no mesmo condomínio, copie a Cozinha da planta para a Cozinha dela e veja o seletor com o cômodo
+trancado desativado.
+
+### O que não rodou
+
+- `tests/condo-ui.mjs` (estendido): sem navegador do Playwright aqui; só `node --check`. Nenhuma conferência visual.
+
+### Para depois
+
+- Denúncia de planta (hoje só a organização oculta).
+- Ao copiar, oferecer trocar uma medida repetida pela da planta.
+- Mostrar no seletor de cópia quais cômodos já têm medidas.

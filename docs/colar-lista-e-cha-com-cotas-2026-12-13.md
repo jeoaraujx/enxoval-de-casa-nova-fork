@@ -53,6 +53,58 @@ pago) mais útil para presentes caros.
 - **Ação principal única** em cada fase; voltar ao texto e o convite aos planos são secundários.
 - **Sem IA nesta versão**: o leitor é determinístico e testado. Próximo passo anotado abaixo.
 
+### Integração com a casa toda com cadeado (13/12/2026, branch `claude/dif-integracao`)
+
+Com o cadeado, o gratuito pode ter muitos cômodos, mas só os de vaga ficam abertos. A colagem deixou de usar o limite
+antigo (total de ambientes) e passou a seguir as vagas.
+
+**O que mudou**
+
+- `GET /api/enxovais/:id/paste-list/limits` devolve também `roomSlots` (`{ limit, open, free }`, o mesmo de
+  `loadRoomAccess`) e `lockedCategoryIds` (cômodos trancados, na ordem do enxoval; vazio no pago). A leitura marca as
+  vagas de enxoval antigo que ainda não tinha (como o bootstrap já fazia).
+- `fitPasteToPlan(entries, existing, limits, { fallback })` (`src/utils/pasteList.ts`):
+  - cômodo existente trancado → `blocked: "locked"`, listado em `lockedRooms`; a linha não é enviada;
+  - cômodo novo ocupa uma vaga livre (`limits.freeSlots`); sem vaga, as linhas vão para o cômodo sugerido aberto
+    (`fallback`), registradas em `redirected` e em `targets`; sem sugerido aberto, `blocked: "environments"`;
+  - o limite de itens novos por cômodo aberto continua (`"items"`), inclusive no sugerido;
+  - `openRooms` lista os cômodos abertos que ainda aceitam itens, com quantos cabem.
+  Sem `freeSlots`, vale a conta antiga (compatível com quem ainda chama sem o campo).
+- `defaultPasteRoom` ganhou `unavailable`: o cômodo sugerido nunca é trancado. O diálogo passa só os cômodos abertos.
+- **Prévia** (`PasteListDialog`): selo "Cômodo trancado" na linha, "(trancado)" no seletor de cômodo, selo "Vai para
+  Cozinha" quando a linha foi para o sugerido. O aviso do plano explica cada caso, oferece **Abrir todos os cômodos**
+  (paywall `LIMIT_REACHED_LOCKED_ROOM` via `openLockedRoomPaywall("paste_list")`; sem trancado, o de cômodo novo
+  `LIMIT_REACHED_ENVIRONMENTS`) e, quando há cômodo aberto com espaço, **Mover N itens** com um seletor "Ou leve estes
+  itens para um cômodo aberto" (mostra quantos cabem). O botão principal só libera depois que os limites chegam.
+- O que vai para `POST /api/items` é só o que cabe, já no cômodo de destino. O teste com banco monta a prévia com a
+  resposta da rota de limites e confere que todo item enviado volta 201.
+- Analytics: `paste_list_imported` ganhou `locked_lines`, `redirected` e `moved` (contagens); `locked_room_tapped`
+  aceita `reason: "paste_list"`.
+
+**Decisões tomadas sem consulta**
+
+- **Linhas de cômodo trancado ficam de fora por padrão**, e mover é escolha da pessoa (um botão, um destino para
+  todas): o pedido era deixar claro o que está trancado; mover sozinho esconderia o cadeado e tiraria o motivo de abrir.
+- **"Vaga livre" para mover = cômodo aberto que ainda aceita itens.** Mover não precisa de vaga de cômodo; o seletor
+  mostra quantos itens cabem e o que passar fica marcado como cômodo cheio.
+- **Cômodo novo sem vaga vai sozinho para o sugerido**, com aviso ("2 itens de Varanda foram para Cozinha"): é o que
+  o brief pediu e mantém a lista inteira dentro do app; o aviso convida a abrir a casa toda.
+- **Não ofereci "Abrir este cômodo" na prévia** (usar a vaga livre num cômodo trancado): a vaga livre já é usada pelo
+  primeiro cômodo novo da lista, e duas formas de gastar a mesma vaga confundiriam. Fica para depois.
+- **Botão principal espera os limites** ("Só um instante…"): sem isso, um toque rápido mandaria itens antes de saber
+  o que está trancado.
+
+**Como validar**
+
+```bash
+export DATABASE_URL="postgres://postgres@localhost:5433/postgres?host=/tmp/pg"
+node --import tsx --test tests/paste-list.mjs   # 25 casos, 2 novos de cadeado
+node --import tsx tests/paste-list-db.mjs       # limites com vagas e trancados; a prévia só manda o que o servidor aceita
+PASTE_UI_URL=http://localhost:3000 node tests/paste-list-ui.mjs   # atualizado: cômodo trancado, mover e vaga livre
+```
+
+**Não rodou:** `tests/paste-list-ui.mjs` (sem navegador do Playwright; só `node --check`).
+
 ## 2. Chá com cotas
 
 ### O que mudou
