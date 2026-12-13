@@ -29,6 +29,7 @@ import {
   type CondoTargetType,
 } from '../../shared/condo.ts';
 import { generateInviteCode } from './code.ts';
+import { registerCondoFloorPlanRoutes } from './floorPlans.ts';
 
 export interface CondoDependencies {
   requireUser: (req: Request) => Promise<AuthUser>;
@@ -399,6 +400,8 @@ export function registerCondoRoutes(router: Router, deps: CondoDependencies) {
         WHERE r.id = e.recommendation_id AND r.condo_id = $1 AND e.user_id = $2`, [condoId, user.id]);
       await client.query(`UPDATE condo_interest_lists SET author_id = NULL, closed_at = COALESCE(closed_at, now())
         WHERE condo_id = $1 AND author_id = $2`, [condoId, user.id]);
+      // Plantas ficam para os vizinhos, sem autor (Vizinho(a)), como as indicações.
+      await client.query('UPDATE condo_floor_plans SET author_id = NULL WHERE condo_id = $1 AND author_id = $2', [condoId, user.id]);
       await client.query('DELETE FROM condo_members WHERE condo_id = $1 AND user_id = $2', [condoId, user.id]);
       if (current.rows[0].role === 'organizer') {
         const next = await client.query<{ user_id: string }>(
@@ -584,5 +587,7 @@ export function registerCondoRoutes(router: Router, deps: CondoDependencies) {
     }
     res.status(201).json({ reported: true });
   }));
-}
 
+  // Medidas da planta (server/condo/floorPlans.ts).
+  registerCondoFloorPlanRoutes(router, { requireUser, requireMember });
+}

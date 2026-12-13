@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { migrateCondoFloorPlans } from './floorPlans.ts';
 
 /**
  * Meu condomínio. O empreendimento tem id estável (uuid) para outras partes do app se ligarem a ele depois
@@ -97,4 +98,6 @@ export async function migrateCondo(pool: Pool) {
     );
     CREATE INDEX IF NOT EXISTS condo_reports_open_idx ON condo_reports(created_at) WHERE status = 'open';
   `);
+  // Medidas da planta compartilhadas entre moradores (server/condo/floorPlans.ts).
+  await migrateCondoFloorPlans(pool);
 }

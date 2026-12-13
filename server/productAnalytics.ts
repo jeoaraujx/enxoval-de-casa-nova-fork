@@ -26,7 +26,8 @@ export type ServerEvent =
   | 'lifecycle_email_complained' | 'lifecycle_email_returned' | 'price_alert_email_sent' | 'survey_answered'
   | 'subscription_payment_succeeded' | 'nino_request' | 'locked_room_opened' | 'measure_read'
   | 'condo_created' | 'condo_joined' | 'condo_recommendation_added' | 'condo_interest_toggled'
-  | 'housewarming_quota_split' | 'housewarming_quota_reserved';
+  | 'housewarming_quota_split' | 'housewarming_quota_reserved'
+  | 'condo_floor_plan_shared' | 'condo_floor_plan_copied';
 
 export function captureServerEvent(userId: string, event: ServerEvent, properties: Record<string, string | number | boolean>) {
   try {
